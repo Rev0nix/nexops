@@ -1,0 +1,81 @@
+# CloudOps — Architecture & Implementation Plan
+
+## 1. Environment Inspection Summary (Ubuntu 24.04.5 LTS)
+
+| Component | Detected Status | Notes |
+| --- | --- | --- |
+| OS / Arch | Ubuntu 24.04.5 LTS (`x86_64`), 8 vCPU, 14 GiB RAM, 239 GiB free | Ready for local containers and `kind` |
+| Git | `git` 2.43.0 | Isolated repo initialized in `cloudops-platform/` on `main` |
+| Node.js / npm | Node `v26.12.1`, npm `11.20.0` | Ready for Phase 2 |
+| Docker / Compose | Docker `29.10.1`, Compose `v5.8.1` | Daemon active; existing Supabase containers occupy ports `54321-54327` (port `5432` is free) |
+| AWS CLI | `aws-cli/2.37.4` | Installed; no provisioning until explicit approval in Phase 9 |
+| PostgreSQL client (`psql`) | Not installed | Will use Dockerized PostgreSQL (`postgres:16-alpine`) + optional `postgresql-client` |
+| `kubectl` | Not installed | Required in Phase 6 |
+| `kind` | Not installed | Required in Phase 6 |
+| `helm` | Not installed | Required in Phase 7 |
+| `trivy` | Not installed | Required in Phase 5/11 (local scanning; CI uses official Trivy action) |
+| `terraform` | Not installed | Required in Phase 9 |
+| `argocd` CLI | Not installed | Optional helper in Phase 10 (kubectl/UI also supported) |
+
+---
+
+## 2. System Architecture
+
+```text
++-------------------------------------------------------------------+
+|                     React Dashboard (Vite/Nginx)                  |
+|  Overview | CI/CD | Docker | Kubernetes | Monitoring | Infra | Log |
++---------------------------------+---------------------------------+
+                                  | REST (/api/v1/*)
+                                  v
++-------------------------------------------------------------------+
+|                   Node.js + Express Backend API                   |
+|  /health  /ready  /metrics (prom-client)  /api/v1/*               |
+|  Validation | Centralized Error Handler | Structured JSON Logger  |
++----+-------------+-------------+----------------+----------------+
+     |             |             |                |
+     v             v             v                v
++---------+  +-----------+  +----------+  +------------------+
+|PostgreSQL| |Docker Sock|  |K8s API   |  |Prometheus /      |
+|Migrations| |(when avail)| |(when in  |  |GitHub / Argo CD /|
+|& History | |           |  |cluster)  |  |Terraform State   |
++---------+  +-----------+  +----------+  +------------------+
+```
+
+### Real-Data & Zero-Fake-Metrics Design
+
+Every dashboard module is backed by live integrations or real PostgreSQL records and explicitly surfaces integration availability (`connected` vs `unavailable` with reason) rather than fabricating metrics:
+
+1. **Overview & Activity**: Aggregated from PostgreSQL (`services`, `deployments`, `pipeline_runs`, `activity_events`) + live runtime/Docker/Kubernetes probes.
+2. **CI/CD Pipeline**: Persisted pipeline runs & stages in PostgreSQL + optional live GitHub Actions workflow sync (`Rev0nix/cloudops-platform`), plus an API endpoint to record/trigger real local verification runs.
+3. **Docker**: Queries the Docker Engine API over `/var/run/docker.sock` (read-only mount in Compose when enabled) for real containers, image tags, and container health. Explicitly reports unavailable when not mounted (e.g., inside Kubernetes pods).
+4. **Kubernetes**: Uses `@kubernetes/client-node` (in-cluster ServiceAccount or opt-in kubeconfig) to inspect namespaces, pods, deployments, services, and restart counts. Explicitly reports unavailable outside Kubernetes.
+5. **Monitoring**: Self-instrumented `prom-client` metrics (`/metrics`) for CPU, memory, HTTP requests, error rates, and latency histograms, plus Prometheus HTTP API queries (`PROMETHEUS_URL`) when Prometheus is running.
+6. **Infrastructure (Terraform / AWS)**: Reads Terraform state/plan summaries and tracked `infra_resources` from PostgreSQL, plus non-destructive AWS identity check only when AWS credentials are explicitly configured.
+
+---
+
+## 3. Phased Execution Plan
+
+| Phase | Objective | Key Deliverables | Tools Required |
+| --- | --- | --- | --- |
+| **Phase 1** | Environment & Project Structure | Git repo init, directory tree, `.gitignore`, `.env.example`, implementation plan | `git` |
+| **Phase 2** | React Frontend & Express Backend | Express API (`/health`, `/ready`, `/metrics`, `/api/v1/*`), validation, structured logging, React dark/light dashboard, unit/API tests | `node`, `npm` |
+| **Phase 3** | PostgreSQL Integration | Versioned SQL migrations, connection pool, CRUD for deployments/pipelines/events/infra, integration tests | `docker` (Postgres 16), optional `psql` |
+| **Phase 4** | Docker & Docker Compose | Multi-stage non-root Dockerfiles (frontend Nginx + backend Node), `docker-compose.yml`, named volume persistence, healthchecks | `docker`, `docker compose` |
+| **Phase 5** | GitHub Actions CI/CD | `.github/workflows/ci.yml` & `docker.yml`, lint/test/build, Trivy scan, GHCR publish on `main`, minimal permissions | GitHub Actions, optional `trivy` |
+| **Phase 6** | Local Kubernetes (`kind`) | `k8s/` manifests (Namespace, Deployments, Services, PVC, ConfigMap, Secret template, Ingress, probes, resource limits) | `kubectl`, `kind` |
+| **Phase 7** | Helm Charts | `helm/cloudops/` chart (`Chart.yaml`, `values.yaml`, `values-local.yaml`, templates), `helm lint` & `helm template` validation | `helm` |
+| **Phase 8** | Monitoring & Observability | Prometheus scrape config, alert rules, Grafana datasources & provisioned dashboards, backend `/metrics` verification | `prometheus`, `grafana` (Docker/K8s) |
+| **Phase 9** | Terraform & Optional AWS | Modular Terraform (`networking`, `ecr`, `iam`, `compute`), cost breakdown, `terraform plan` only (no apply without approval) | `terraform`, `aws` |
+| **Phase 10** | Argo CD GitOps | `argocd/` Application & AppProject manifests, automated sync/self-heal config, live Git-to-cluster sync & rollback guide | `kubectl`, Argo CD |
+| **Phase 11** | Security, Testing & Docs | Local Trivy scans, `npm audit`, full `README.md` + 7 `docs/*.md` guides, final end-to-end verification | `trivy`, `npm`, `pytest`/`vitest`/`jest` |
+
+---
+
+## 4. Verification Checklist per Phase
+
+Every phase will conclude with:
+- Exact validation commands run and observed passing (no skipped checks).
+- Clear instructions for the user to verify the phase independently.
+- Explicit confirmation before advancing to the next phase.
