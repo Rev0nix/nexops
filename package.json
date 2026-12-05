@@ -1,8 +1,8 @@
 {
-  "name": "cloudops-platform",
+  "name": "nexops",
   "version": "0.2.0",
   "private": true,
-  "description": "CloudOps — End-to-End DevOps Automation Platform",
+  "description": "NexOps — A production-oriented cloud and DevOps engineering platform featuring Docker, Kubernetes, CI/CD automation, infrastructure monitoring, and security scanning.",
   "scripts": {
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",

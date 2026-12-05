@@ -111,7 +111,7 @@ export function OverviewPage() {
             Platform Overview
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Live API telemetry, PostgreSQL state, and integration health across CloudOps.
+            Live API telemetry, PostgreSQL state, and integration health across NexOps.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
