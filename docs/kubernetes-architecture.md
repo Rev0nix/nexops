@@ -19,8 +19,11 @@ flowchart TB
     PG_SVC --> PG_POD["Deployment: postgres<br/>postgres:16-alpine (UID 70)<br/>Recreate strategy"]
     PG_POD --> PVC["PVC: nexops-postgres-pvc (1Gi RWO)"]
     BE_POD -->|"RBAC get/list (in-cluster SA)"| K8S_API["Kubernetes API<br/>(pods, deployments, services, nodes, namespaces)"]
+    BE_POD -->|"Read-only token (Secret)"| ARGO["Service: argocd-server<br/>(namespace: argocd, ClusterIP :443)"]
   end
 ```
+
+See [docs/argocd-gitops.md](argocd-gitops.md) for the Phase 10 Argo CD installation, least-privilege `nexops-demo` GitOps sandbox (`nexops-gitops-demo`), and separation of ownership between Helm (`nexops`) and Argo CD.
 
 ## Cluster Setup & Deployment Procedure
 

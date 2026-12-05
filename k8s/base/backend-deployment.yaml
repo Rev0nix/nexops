@@ -54,6 +54,13 @@ spec:
                 name: nexops-config
             - secretRef:
                 name: nexops-db-secret
+          env:
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: nexops-argocd-secret
+                  key: ARGOCD_TOKEN
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -79,6 +86,13 @@ spec:
                 name: nexops-config
             - secretRef:
                 name: nexops-db-secret
+          env:
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: nexops-argocd-secret
+                  key: ARGOCD_TOKEN
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

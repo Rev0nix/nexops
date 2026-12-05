@@ -8,6 +8,9 @@ config:
   postgresDb: cloudops
   kubeEnabled: "true"
   githubRepo: "Rev0nix/nexops"
+  argocdServerUrl: "https://argocd-server.argocd.svc.cluster.local"
+  argocdInsecureTls: "true"
+  argocdSecretName: "nexops-argocd-secret"
 
 secret:
   # Set create=true ONLY when passing --set secret.postgresPassword=... at install time,

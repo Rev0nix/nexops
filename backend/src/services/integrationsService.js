@@ -1,4 +1,5 @@
 import { getDatabaseStatus } from "../db/status.js";
+import { getArgoCdStatus } from "./argocdService.js";
 import { getDockerOverview } from "./dockerService.js";
 import { fetchGitHubPipelineRuns } from "./githubService.js";
 import { getInfrastructureStatus } from "./infrastructureService.js";
@@ -6,12 +7,13 @@ import { getKubernetesOverview } from "./kubernetesService.js";
 import { checkPrometheusStatus } from "./monitoringService.js";
 
 export async function getAllIntegrationsStatus() {
-  const [database, docker, kubernetes, prometheus, github] = await Promise.all([
+  const [database, docker, kubernetes, prometheus, github, argocd] = await Promise.all([
     getDatabaseStatus(),
     getDockerOverview(),
     getKubernetesOverview(),
     checkPrometheusStatus(),
-    fetchGitHubPipelineRuns()
+    fetchGitHubPipelineRuns(),
+    getArgoCdStatus()
   ]);
 
   const infrastructure = getInfrastructureStatus();
@@ -76,10 +78,14 @@ export async function getAllIntegrationsStatus() {
       },
       argocd: {
         name: "Argo CD",
-        status: infrastructure.argocd.status,
-        connected: infrastructure.argocd.connected,
+        status: argocd.status,
+        connected: argocd.connected,
+        version: argocd.version,
+        applicationCount: argocd.applicationCount,
         phase: 10,
-        message: infrastructure.argocd.message
+        message:
+          argocd.reason ||
+          `Connected to Argo CD ${argocd.version || ""} (${argocd.applicationCount} applications)`.trim()
       }
     }
   };
