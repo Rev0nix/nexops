@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nexops.fullname" . }}-config
+  labels:
+    {{- include "nexops.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  PORT: {{ .Values.backend.service.port | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  CORS_ORIGIN: {{ .Values.config.corsOrigin | quote }}
+  POSTGRES_HOST: {{ printf "%s-postgres" (include "nexops.fullname" .) | quote }}
+  POSTGRES_PORT: {{ .Values.postgres.service.port | quote }}
+  POSTGRES_DB: {{ .Values.config.postgresDb | quote }}
+  DB_POOL_MAX: "10"
+  DB_CONNECTION_TIMEOUT_MS: "5000"
+  DB_IDLE_TIMEOUT_MS: "30000"
+  DB_STATEMENT_TIMEOUT_MS: "10000"
+  KUBE_ENABLED: {{ .Values.config.kubeEnabled | quote }}
+  KUBE_NAMESPACE: {{ .Release.Namespace | quote }}
+  GITHUB_REPO: {{ .Values.config.githubRepo | quote }}

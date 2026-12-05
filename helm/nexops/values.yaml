@@ -1,0 +1,135 @@
+nameOverride: ""
+fullnameOverride: ""
+
+config:
+  nodeEnv: production
+  logLevel: info
+  corsOrigin: "http://localhost:30080,http://127.0.0.1:30080,http://localhost:3000,http://localhost:5173"
+  postgresDb: cloudops
+  kubeEnabled: "true"
+  githubRepo: "Rev0nix/nexops"
+
+secret:
+  # Set create=true ONLY when passing --set secret.postgresPassword=... at install time,
+  # or set create=false and provide an existing Kubernetes Secret via existingSecret.
+  create: false
+  existingSecret: nexops-db-secret
+  postgresUser: cloudops_user
+  postgresPassword: ""
+
+rbac:
+  create: true
+  serviceAccountName: nexops-backend
+
+postgres:
+  image:
+    repository: postgres
+    tag: "16-alpine"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5432
+  persistence:
+    enabled: true
+    existingClaim: ""
+    storageClass: ""
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  probes:
+    startup:
+      periodSeconds: 5
+      failureThreshold: 12
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 15
+      timeoutSeconds: 5
+      failureThreshold: 3
+
+migration:
+  enabled: true
+  backoffLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+backend:
+  replicaCount: 1
+  image:
+    repository: nexops-backend
+    tag: local
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 4000
+    nodePort: 30081
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  probes:
+    startup:
+      path: /health
+      periodSeconds: 5
+      failureThreshold: 12
+    readiness:
+      path: /ready
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      path: /health
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: nexops-frontend
+    tag: local
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 8080
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  probes:
+    startup:
+      path: /nginx-health
+      periodSeconds: 5
+      failureThreshold: 12
+    readiness:
+      path: /nginx-health
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      path: /nginx-health
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+
+networkPolicy:
+  enabled: true

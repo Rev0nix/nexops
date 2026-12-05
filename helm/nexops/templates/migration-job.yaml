@@ -1,0 +1,80 @@
+{{- if .Values.migration.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "nexops.fullname" . }}-migrate-r{{ .Release.Revision }}
+  labels:
+    {{- include "nexops.labels" . | nindent 4 }}
+    app.kubernetes.io/name: migrate
+spec:
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        {{- include "nexops.labels" . | nindent 8 }}
+        app.kubernetes.io/name: migrate
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-postgres
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command:
+            - node
+            - -e
+            - |
+              const net = require("node:net");
+              const host = process.env.POSTGRES_HOST;
+              const port = Number(process.env.POSTGRES_PORT || 5432);
+              const attempt = () => {
+                const s = net.connect(port, host);
+                s.on("connect", () => { s.end(); process.exit(0); });
+                s.on("error", () => setTimeout(attempt, 2000));
+              };
+              attempt();
+          envFrom:
+            - configMapRef:
+                name: {{ include "nexops.fullname" . }}-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+      containers:
+        - name: migrate
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["node", "src/db/cli.js", "migrate"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "nexops.fullname" . }}-config
+            - secretRef:
+                name: {{ include "nexops.secretName" . }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.migration.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nexops-backend
+  namespace: nexops
+  labels:
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/part-of: nexops
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nexops-namespace-reader
+  namespace: nexops
+  labels:
+    app.kubernetes.io/part-of: nexops
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nexops-backend-namespace-reader
+  namespace: nexops
+  labels:
+    app.kubernetes.io/part-of: nexops
+subjects:
+  - kind: ServiceAccount
+    name: nexops-backend
+    namespace: nexops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nexops-namespace-reader
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nexops-cluster-reader
+  labels:
+    app.kubernetes.io/part-of: nexops
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nexops-backend-cluster-reader
+  labels:
+    app.kubernetes.io/part-of: nexops
+subjects:
+  - kind: ServiceAccount
+    name: nexops-backend
+    namespace: nexops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: nexops-cluster-reader

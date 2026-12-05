@@ -2,7 +2,7 @@
 
 A production-oriented DevOps, SRE, and Cloud Engineering portfolio project demonstrating an end-to-end software delivery lifecycle from local development to Kubernetes, Helm, observability, Terraform/AWS, and GitOps with Argo CD.
 
-> **Current Status:** Phase 4 complete (Multi-stage non-root Dockerfiles, Nginx SPA reverse proxy, hardened Docker Compose stack on branch `feature/phase-4-docker`).
+> **Current Status:** Phase 6 complete (Local Kubernetes deployment on `kind` cluster `nexops-local` with `k8s/base/` manifests, `helm/nexops/` Helm chart, and live K8s API dashboard integration on branch `feature/phase-6-kubernetes`).
 
 ## Repository Layout
 
@@ -13,8 +13,8 @@ cloudops-platform/
 ├── backend/             # Node.js + Express REST API, Dockerfile, PostgreSQL layer
 ├── docs/                # Architecture, guides, runbooks, and implementation plan
 ├── frontend/            # React + Vite + Tailwind dashboard, Dockerfile, nginx.conf
-├── helm/cloudops/       # Reusable Helm chart (Phase 7)
-├── k8s/                 # Kubernetes manifests (Phase 6)
+├── helm/nexops/         # Reusable Helm chart (Phase 6)
+├── k8s/                 # Kubernetes manifests & kind-config.yaml (Phase 6)
 ├── monitoring/          # Prometheus & Grafana configuration (Phase 8)
 ├── scripts/             # Database init and automation scripts
 ├── terraform/           # Optional AWS infrastructure modules (Phase 9)
@@ -128,6 +128,48 @@ npm test
 
 # Build frontend production bundle (frontend/dist/)
 npm run build:frontend
+```
+
+---
+
+## Option C: Local Kubernetes Deployment with `kind` & Helm (Phase 6)
+
+See [docs/kubernetes-architecture.md](docs/kubernetes-architecture.md) for the full architecture, security controls, and persistence design.
+
+### Prerequisites
+- `docker`, `kind`, `kubectl`, and `helm` installed on `PATH`
+
+### Quick Start
+
+```bash
+# 1. Create the nexops-local kind cluster (maps 127.0.0.1:30080 & 127.0.0.1:30081)
+./scripts/kind-create.sh
+
+# 2. Build local backend/frontend images and load into nexops-local
+./scripts/kind-load-images.sh
+
+# 3. Deploy NexOps with Helm (runs lint, creates Secret safely, runs DB migrations, waits for readiness)
+./scripts/k8s-deploy.sh
+
+# 4. Inspect cluster, deployments, pods, services, jobs, and PVCs
+./scripts/k8s-status.sh
+```
+
+Access NexOps on Kubernetes:
+- **Frontend UI:** `http://127.0.0.1:30080`
+- **Backend API:** `http://127.0.0.1:30081/health` and `http://127.0.0.1:30081/ready`
+
+### Helm & Cleanup Commands
+
+```bash
+helm lint ./helm/nexops
+helm template nexops ./helm/nexops --namespace nexops
+
+# Remove workloads while preserving PostgreSQL PVC data
+./scripts/k8s-cleanup.sh
+
+# Full teardown including PVC and kind cluster (destructive!)
+./scripts/k8s-cleanup.sh --delete-pvc --delete-cluster
 ```
 
 ---
