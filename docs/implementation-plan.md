@@ -63,7 +63,7 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 | **Phase 2** | React Frontend & Express Backend | Express API (`/health`, `/ready`, `/metrics`, `/api/v1/*`), validation, structured logging, React dark/light dashboard, unit/API tests | `node`, `npm` (**Complete**) |
 | **Phase 3** | PostgreSQL Integration | Versioned SQL migrations, connection pool, repositories, transactional CRUD for services/deployments/pipelines/events/infra, integration tests | `docker` (Postgres 16 Alpine), `pg` (**Complete**) |
 | **Phase 4** | Docker & Docker Compose | Multi-stage non-root Dockerfiles (frontend Nginx + backend Node), `docker-compose.yml`, named volume persistence, healthchecks | `docker`, `docker compose` (**Complete**) |
-| **Phase 5** | GitHub Actions CI/CD | `.github/workflows/ci.yml` & `docker.yml`, lint/test/build, Trivy scan, GHCR publish on `main`, minimal permissions | GitHub Actions, optional `trivy` |
+| **Phase 5** | GitHub Actions CI/CD | `.github/workflows/ci.yml`, lint/test/build, Trivy fs & image scans, minimal permissions | GitHub Actions, Trivy (**Complete**) |
 | **Phase 6** | Local Kubernetes (`kind`) | `k8s/` manifests (Namespace, Deployments, Services, PVC, ConfigMap, Secret template, Ingress, probes, resource limits) | `kubectl`, `kind` |
 | **Phase 7** | Helm Charts | `helm/cloudops/` chart (`Chart.yaml`, `values.yaml`, `values-local.yaml`, templates), `helm lint` & `helm template` validation | `helm` |
 | **Phase 8** | Monitoring & Observability | Prometheus scrape config, alert rules, Grafana datasources & provisioned dashboards, backend `/metrics` verification | `prometheus`, `grafana` (Docker/K8s) |

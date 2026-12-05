@@ -2,7 +2,7 @@
 
 A production-oriented DevOps, SRE, and Cloud Engineering portfolio project demonstrating an end-to-end software delivery lifecycle from local development to Kubernetes, Helm, observability, Terraform/AWS, and GitOps with Argo CD.
 
-> **Current Status:** Phase 4 complete (Multi-stage non-root Dockerfiles, Nginx SPA reverse proxy, hardened Docker Compose stack on branch `feature/phase-4-docker`).
+> **Current Status:** Phase 5 complete (GitHub Actions CI pipeline & Trivy vulnerability/misconfig/secret scanning on branch `feature/phase-5-github-actions`).
 
 ## Repository Layout
 
@@ -129,6 +129,33 @@ npm test
 # Build frontend production bundle (frontend/dist/)
 npm run build:frontend
 ```
+
+---
+
+## GitHub Actions CI/CD & Security Scanning (Phase 5)
+
+CloudOps runs automated validation via [.github/workflows/ci.yml](.github/workflows/ci.yml). See [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md) for the Mermaid pipeline diagram.
+
+### Workflow Triggers & Concurrency
+- **Triggers:** `pull_request` targeting `main`, `push` to `main`, and manual `workflow_dispatch`.
+- **Concurrency:** Cancels superseded runs on the same workflow/ref (`cancel-in-progress: true`).
+- **Permissions:** Minimal `contents: read` at the workflow level (no registry publish or cloud deployment credentials).
+
+### Pipeline Stages
+1. **`backend`:** Starts an isolated `postgres:16-alpine` service container with `pg_isready` health check, installs dependencies via `npm --prefix backend ci`, and runs `npm run lint:backend`, `npm --prefix backend run test:unit`, and `npm --prefix backend run test:integration` against `cloudops_test`.
+2. **`frontend`:** Installs dependencies via `npm --prefix frontend ci` and runs `npm run lint:frontend`, `npm run test:frontend`, and `npm run build:frontend`.
+3. **`security-fs`:** Runs Trivy (`vuln,misconfig,secret`) across the repository, failing on `HIGH` or `CRITICAL` findings.
+4. **`docker`:** Validates `docker compose config -q`, builds the backend and frontend Docker images (`push: false`), and scans both built images with Trivy (`HIGH,CRITICAL`, `exit-code: 1`).
+
+### Inspecting & Fixing CI Failures
+1. Open the **Actions** tab on GitHub (`https://github.com/Rev0nix/cloudops-platform/actions`) and select the failed workflow run and job.
+2. **Backend lint/test failures:** Reproduce locally with `npm run lint:backend` and `npm --prefix backend test` (requires Dockerized Postgres running for integration tests).
+3. **Frontend lint/test/build failures:** Reproduce with `npm run lint:frontend && npm run test:frontend && npm run build:frontend`.
+4. **Docker/Trivy failures:** Validate Compose (`docker compose config -q`), rebuild images (`docker compose build`), and run Trivy locally (`docker run --rm ... aquasec/trivy`) to inspect affected packages or misconfigurations.
+
+### Recommended GitHub Repository Settings
+- Under **Settings → Branches**, protect `main` and require status checks: `Backend Lint & Tests`, `Frontend Lint, Tests & Build`, `Trivy Filesystem & Secret Scan`, and `Docker Build & Trivy Image Scans`.
+- Keep **Actions → General → Workflow permissions** set to **Read repository contents and packages permissions**.
 
 ---
 
