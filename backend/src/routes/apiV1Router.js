@@ -1,5 +1,6 @@
 import { Router } from "express";
 import activityRoutes from "./activityRoutes.js";
+import argocdRoutes from "./argocdRoutes.js";
 import deploymentsRoutes from "./deploymentsRoutes.js";
 import dockerRoutes from "./dockerRoutes.js";
 import infrastructureRoutes from "./infrastructureRoutes.js";
@@ -18,6 +19,7 @@ apiV1Router.use("/pipelines", pipelinesRoutes);
 apiV1Router.use("/deployments", deploymentsRoutes);
 apiV1Router.use("/docker", dockerRoutes);
 apiV1Router.use("/kubernetes", kubernetesRoutes);
+apiV1Router.use("/argocd", argocdRoutes);
 apiV1Router.use("/monitoring", monitoringRoutes);
 apiV1Router.use("/infrastructure", infrastructureRoutes);
 apiV1Router.use("/activity", activityRoutes);

@@ -75,6 +75,24 @@ export const api = {
       validate: (d) => isObject(d) && Array.isArray(d.pods)
     });
   },
+  getArgoCdStatus(options) {
+    return requestJson(`${getApiBaseUrl()}/argocd/status`, {
+      ...options,
+      validate: (d) => isObject(d) && typeof d.connected === "boolean"
+    });
+  },
+  getArgoCdApplications(options) {
+    return requestJson(`${getApiBaseUrl()}/argocd/applications`, {
+      ...options,
+      validate: (d) => isObject(d) && Array.isArray(d.applications)
+    });
+  },
+  getArgoCdApplication(name, options) {
+    return requestJson(`${getApiBaseUrl()}/argocd/applications/${encodeURIComponent(name)}`, {
+      ...options,
+      validate: (d) => isObject(d) && isObject(d.application)
+    });
+  },
   getMonitoring(options) {
     return requestJson(`${getApiBaseUrl()}/monitoring`, {
       ...options,

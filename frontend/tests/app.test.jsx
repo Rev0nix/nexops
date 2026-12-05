@@ -85,6 +85,44 @@ function mockStandardApi(overrides = {}) {
     summary: { nodes: 0, namespaces: 0, pods: 0, deployments: 0, services: 0 },
     pods: []
   });
+  vi.spyOn(api, "getArgoCdStatus").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    version: null,
+    applicationCount: 0,
+    summary: { total: 0, synced: 0, outOfSync: 0, healthy: 0, degraded: 0 },
+    reason: "ARGOCD_SERVER_URL is not configured."
+  });
+  vi.spyOn(api, "getArgoCdApplications").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    serverUrl: null,
+    version: null,
+    summary: { total: 0, synced: 0, outOfSync: 0, healthy: 0, degraded: 0 },
+    applications: [],
+    reason: "ARGOCD_SERVER_URL is not configured."
+  });
+  vi.spyOn(api, "getArgoCdApplication").mockResolvedValue({
+    status: "connected",
+    connected: true,
+    application: {
+      name: "nexops-demo",
+      project: "nexops-demo",
+      syncStatus: "Synced",
+      healthStatus: "Healthy",
+      repoURL: "https://github.com/Rev0nix/nexops",
+      targetRevision: "main",
+      path: "gitops/demo-app",
+      revision: "abc123def",
+      destination: { server: "https://kubernetes.default.svc", namespace: "nexops-gitops-demo" },
+      automatedSync: true,
+      pruneEnabled: true,
+      selfHealEnabled: true,
+      operationPhase: "Succeeded",
+      resources: [],
+      history: []
+    }
+  });
   vi.spyOn(api, "getMonitoring").mockResolvedValue({
     status: "ok",
     uptimeSeconds: 120,
@@ -160,6 +198,9 @@ describe("NexOps Frontend Dashboard", () => {
 
     await user.click(screen.getByRole("link", { name: "Kubernetes" }));
     expect(await screen.findByText("Cluster Status: Not Connected")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Argo CD" }));
+    expect(await screen.findByText("Argo CD Status: Not Configured")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Monitoring" }));
     expect(await screen.findByText("Monitoring & Telemetry")).toBeInTheDocument();
@@ -324,5 +365,85 @@ describe("NexOps Frontend Dashboard", () => {
     expect(await screen.findByText("nexops-backend-xyz")).toBeInTheDocument();
     expect(screen.getAllByText("nexops-local-control-plane")).toHaveLength(2);
     expect(screen.getByText("K8s v1.33.0")).toBeInTheDocument();
+  });
+
+  it("renders connected Argo CD applications and detail resources", async () => {
+    mockStandardApi({
+      getArgoCdApplications: async () => ({
+        status: "connected",
+        connected: true,
+        serverUrl: "https://argocd-server.argocd.svc.cluster.local",
+        version: "v3.6.4+abcd123",
+        summary: { total: 1, synced: 1, outOfSync: 0, healthy: 1, degraded: 0 },
+        applications: [
+          {
+            name: "nexops-demo",
+            project: "nexops-demo",
+            syncStatus: "Synced",
+            healthStatus: "Healthy",
+            repoURL: "https://github.com/Rev0nix/nexops",
+            targetRevision: "main",
+            path: "gitops/demo-app",
+            revision: "1234567abcdef",
+            destination: {
+              server: "https://kubernetes.default.svc",
+              namespace: "nexops-gitops-demo"
+            },
+            lastSyncedAt: "2026-12-05T16:50:00Z",
+            resourcesCount: 2,
+            historyCount: 1
+          }
+        ]
+      }),
+      getArgoCdApplication: async (name) => ({
+        status: "connected",
+        connected: true,
+        application: {
+          name,
+          project: "nexops-demo",
+          syncStatus: "Synced",
+          healthStatus: "Healthy",
+          repoURL: "https://github.com/Rev0nix/nexops",
+          targetRevision: "main",
+          path: "gitops/demo-app",
+          revision: "1234567abcdef",
+          destination: {
+            server: "https://kubernetes.default.svc",
+            namespace: "nexops-gitops-demo"
+          },
+          automatedSync: true,
+          pruneEnabled: true,
+          selfHealEnabled: true,
+          operationPhase: "Succeeded",
+          resources: [
+            {
+              kind: "Deployment",
+              namespace: "nexops-gitops-demo",
+              name: "nexops-demo-web",
+              status: "Synced",
+              healthStatus: "Healthy"
+            }
+          ],
+          history: [
+            {
+              id: 1,
+              revision: "1234567abcdef",
+              deployedAt: "2026-12-05T16:50:00Z"
+            }
+          ]
+        }
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/argocd"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Application Details: nexops-demo")).toBeInTheDocument();
+    expect(await screen.findByText("Deployment/nexops-demo-web")).toBeInTheDocument();
+    expect(screen.getByText("v3.6.4")).toBeInTheDocument();
+    expect(screen.getAllByText("nexops-gitops-demo").length).toBeGreaterThanOrEqual(1);
   });
 });

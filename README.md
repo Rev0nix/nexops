@@ -2,21 +2,21 @@
 
 NexOps is a production-oriented cloud and DevOps engineering platform featuring Docker, Kubernetes, CI/CD automation, infrastructure monitoring, and security scanning.
 
-> **Current Status:** Phase 6 complete (Local Kubernetes deployment on `kind` cluster `nexops-local` with `k8s/base/` manifests, `helm/nexops/` Helm chart, and live K8s API dashboard integration on branch `feature/phase-6-kubernetes`; Phase 5 GitHub Actions CI & Trivy scanning merged to `main`).
+> **Current Status:** Phase 10 complete (Argo CD `v3.6.4` GitOps integration with `gitops/` manifests, read-only `/api/v1/argocd/*` backend integration, and live Argo CD UI dashboard on `nexops-local`, building cleanly on merged Phases 5 & 6).
 
 ## Repository Layout
 
 ```text
 nexops/
 ├── .github/workflows/   # GitHub Actions CI & Docker/Trivy pipelines (Phase 5)
-├── argocd/              # Argo CD Application and GitOps manifests (Phase 10)
-├── backend/             # Node.js + Express REST API, Dockerfile, PostgreSQL layer
+├── backend/             # Node.js + Express REST API, Dockerfile, PostgreSQL & Argo CD integrations
 ├── docs/                # Architecture, guides, runbooks, and implementation plan
 ├── frontend/            # React + Vite + Tailwind dashboard, Dockerfile, nginx.conf
+├── gitops/              # Argo CD AppProject, Application, and nexops-demo manifests (Phase 10)
 ├── helm/nexops/         # Reusable Helm chart (Phase 6)
 ├── k8s/                 # Kubernetes manifests & kind-config.yaml (Phase 6)
 ├── monitoring/          # Prometheus & Grafana configuration (Phase 8)
-├── scripts/             # Database init and automation scripts
+├── scripts/             # Database init, kind/Helm, and Argo CD automation scripts
 ├── terraform/           # Optional AWS infrastructure modules (Phase 9)
 └── docker-compose.yml   # Full-stack Compose setup (postgres, migrate, backend, frontend)
 ```
@@ -170,6 +170,29 @@ helm template nexops ./helm/nexops --namespace nexops
 
 # Full teardown including PVC and kind cluster (destructive!)
 ./scripts/k8s-cleanup.sh --delete-pvc --delete-cluster
+```
+
+---
+
+## Argo CD GitOps Integration (Phase 10)
+
+See [docs/argocd-gitops.md](docs/argocd-gitops.md) and [gitops/README.md](gitops/README.md) for the full GitOps workflow, least-privilege RBAC design, and Helm-to-ArgoCD migration boundaries.
+
+### Quick Start (Local `nexops-local` Cluster)
+
+```bash
+# 1. Install pinned Argo CD v3.6.4 and mint the read-only dashboard token Secret
+./scripts/argocd-install.sh
+
+# 2. Apply scoped AppProject and nexops-demo Application
+kubectl apply -f gitops/projects/nexops-demo-project.yaml
+kubectl apply -f gitops/applications/nexops-demo.yaml
+
+# 3. Access Argo CD UI safely over loopback port-forward (never exposed via NodePort)
+kubectl -n argocd port-forward svc/argocd-server 8443:443
+
+# 4. Safe demo / Argo CD teardown (preserves nexops workloads and PostgreSQL PVC)
+./scripts/argocd-cleanup.sh
 ```
 
 ---

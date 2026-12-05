@@ -19,3 +19,5 @@ data:
   KUBE_ENABLED: {{ .Values.config.kubeEnabled | quote }}
   KUBE_NAMESPACE: {{ .Release.Namespace | quote }}
   GITHUB_REPO: {{ .Values.config.githubRepo | quote }}
+  ARGOCD_SERVER_URL: {{ .Values.config.argocdServerUrl | quote }}
+  ARGOCD_INSECURE_TLS: {{ .Values.config.argocdInsecureTls | quote }}

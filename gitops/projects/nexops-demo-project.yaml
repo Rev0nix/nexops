@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: nexops-demo
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: nexops
+spec:
+  description: Least-privilege GitOps sandbox project scoped strictly to nexops-gitops-demo
+  sourceRepos:
+    - https://github.com/Rev0nix/nexops
+    - https://github.com/Rev0nix/nexops.git
+  destinations:
+    - namespace: nexops-gitops-demo
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment

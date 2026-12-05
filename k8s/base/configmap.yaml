@@ -20,3 +20,5 @@ data:
   KUBE_ENABLED: "true"
   KUBE_NAMESPACE: "nexops"
   GITHUB_REPO: "Rev0nix/nexops"
+  ARGOCD_SERVER_URL: "https://argocd-server.argocd.svc.cluster.local"
+  ARGOCD_INSECURE_TLS: "true"

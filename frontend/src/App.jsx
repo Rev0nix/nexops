@@ -3,6 +3,7 @@ import { Layout } from "./components/Layout.jsx";
 import { ApiStatusProvider } from "./context/ApiStatusContext.jsx";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
 import { ActivityPage } from "./pages/ActivityPage.jsx";
+import { ArgoCdPage } from "./pages/ArgoCdPage.jsx";
 import { DockerPage } from "./pages/DockerPage.jsx";
 import { InfrastructurePage } from "./pages/InfrastructurePage.jsx";
 import { KubernetesPage } from "./pages/KubernetesPage.jsx";
@@ -19,6 +20,7 @@ export function AppRoutes() {
         <Route path="/pipelines" element={<PipelinesPage />} />
         <Route path="/docker" element={<DockerPage />} />
         <Route path="/kubernetes" element={<KubernetesPage />} />
+        <Route path="/argocd" element={<ArgoCdPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
         <Route path="/activity" element={<ActivityPage />} />

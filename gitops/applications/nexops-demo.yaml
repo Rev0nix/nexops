@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nexops-demo
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: nexops
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: nexops-demo
+  source:
+    repoURL: https://github.com/Rev0nix/nexops
+    targetRevision: main
+    path: gitops/demo-app
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nexops-gitops-demo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true

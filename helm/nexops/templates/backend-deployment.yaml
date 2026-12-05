@@ -54,6 +54,13 @@ spec:
                 name: {{ include "nexops.fullname" . }}-config
             - secretRef:
                 name: {{ include "nexops.secretName" . }}
+          env:
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.argocdSecretName }}
+                  key: ARGOCD_TOKEN
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -79,6 +86,13 @@ spec:
                 name: {{ include "nexops.fullname" . }}-config
             - secretRef:
                 name: {{ include "nexops.secretName" . }}
+          env:
+            - name: ARGOCD_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.argocdSecretName }}
+                  key: ARGOCD_TOKEN
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

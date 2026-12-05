@@ -68,8 +68,8 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 | **Phase 7** | Helm Charts (Covered in Phase 6) | `helm/nexops/` chart (`Chart.yaml`, `values.yaml`, templates), `helm lint` & `helm template` validation | `helm` (**Complete**) |
 | **Phase 8** | Monitoring & Observability | Prometheus scrape config, alert rules, Grafana datasources & provisioned dashboards, backend `/metrics` verification | `prometheus`, `grafana` (Docker/K8s) |
 | **Phase 9** | Terraform & Optional AWS | Modular Terraform (`networking`, `ecr`, `iam`, `compute`), cost breakdown, `terraform plan` only (no apply without approval) | `terraform`, `aws` |
-| **Phase 10** | Argo CD GitOps | `argocd/` Application & AppProject manifests, automated sync/self-heal config, live Git-to-cluster sync & rollback guide | `kubectl`, Argo CD |
-| **Phase 11** | Security, Testing & Docs | Local Trivy scans, `npm audit`, full `README.md` + 7 `docs/*.md` guides, final end-to-end verification | `trivy`, `npm`, `pytest`/`vitest`/`jest` |
+| **Phase 10** | Argo CD GitOps | Pinned Argo CD `v3.6.4` in `argocd`, `gitops/` `AppProject` + `Application` (`nexops-demo`), live sync/self-heal/rollback proof, backend `/api/v1/argocd/*`, frontend Argo CD dashboard | `kubectl`, Argo CD (**Complete**) |
+| **Phase 11** | Security, Testing & Docs | Local Trivy scans, `npm audit`, full `README.md` + `docs/*.md` guides, final end-to-end verification | `trivy`, `npm`, `vitest` |
 
 ---
 
