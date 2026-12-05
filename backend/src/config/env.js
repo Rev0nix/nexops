@@ -45,7 +45,7 @@ const envSchema = z.object({
   PROMETHEUS_URL: z.string().optional().default(""),
   ARGOCD_SERVER_URL: z.string().optional().default(""),
   ARGOCD_TOKEN: z.string().optional().default(""),
-  GITHUB_REPO: z.string().optional().default("Rev0nix/cloudops-platform"),
+  GITHUB_REPO: z.string().optional().default("Rev0nix/nexops"),
   GITHUB_TOKEN: z.string().optional().default(""),
   AWS_REGION: z.string().optional().default(""),
   APP_VERSION: z.string().default("0.3.0")

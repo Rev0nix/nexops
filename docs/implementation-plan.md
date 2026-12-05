@@ -1,4 +1,4 @@
-# CloudOps — Architecture & Implementation Plan
+# NexOps — Architecture & Implementation Plan
 
 ## 1. Environment Inspection Summary (Ubuntu 24.04.5 LTS)
 
@@ -47,7 +47,7 @@
 Every dashboard module is backed by live integrations or real PostgreSQL records and explicitly surfaces integration availability (`connected` vs `unavailable` with reason) rather than fabricating metrics:
 
 1. **Overview & Activity**: Aggregated from PostgreSQL (`services`, `deployments`, `pipeline_runs`, `activity_events`) + live runtime/Docker/Kubernetes probes.
-2. **CI/CD Pipeline**: Persisted pipeline runs & stages in PostgreSQL + optional live GitHub Actions workflow sync (`Rev0nix/cloudops-platform`), plus an API endpoint to record/trigger real local verification runs.
+2. **CI/CD Pipeline**: Persisted pipeline runs & stages in PostgreSQL + optional live GitHub Actions workflow sync (`Rev0nix/nexops`), plus an API endpoint to record/trigger real local verification runs.
 3. **Docker**: Queries the Docker Engine API over `/var/run/docker.sock` (read-only mount in Compose when enabled) for real containers, image tags, and container health. Explicitly reports unavailable when not mounted (e.g., inside Kubernetes pods).
 4. **Kubernetes**: Uses `@kubernetes/client-node` (in-cluster ServiceAccount or opt-in kubeconfig) to inspect namespaces, pods, deployments, services, and restart counts. Explicitly reports unavailable outside Kubernetes.
 5. **Monitoring**: Self-instrumented `prom-client` metrics (`/metrics`) for CPU, memory, HTTP requests, error rates, and latency histograms, plus Prometheus HTTP API queries (`PROMETHEUS_URL`) when Prometheus is running.
@@ -63,7 +63,7 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 | **Phase 2** | React Frontend & Express Backend | Express API (`/health`, `/ready`, `/metrics`, `/api/v1/*`), validation, structured logging, React dark/light dashboard, unit/API tests | `node`, `npm` (**Complete**) |
 | **Phase 3** | PostgreSQL Integration | Versioned SQL migrations, connection pool, repositories, transactional CRUD for services/deployments/pipelines/events/infra, integration tests | `docker` (Postgres 16 Alpine), `pg` (**Complete**) |
 | **Phase 4** | Docker & Docker Compose | Multi-stage non-root Dockerfiles (frontend Nginx + backend Node), `docker-compose.yml`, named volume persistence, healthchecks | `docker`, `docker compose` (**Complete**) |
-| **Phase 5** | GitHub Actions CI/CD | `.github/workflows/ci.yml` & `docker.yml`, lint/test/build, Trivy scan, GHCR publish on `main`, minimal permissions | GitHub Actions, optional `trivy` |
+| **Phase 5** | GitHub Actions CI/CD | `.github/workflows/ci.yml`, lint/test/build, Trivy fs & image scans, minimal permissions | GitHub Actions, Trivy (**Complete**) |
 | **Phase 6** | Local Kubernetes (`kind`) | `k8s/` manifests (Namespace, Deployments, Services, PVC, ConfigMap, Secret template, Ingress, probes, resource limits) | `kubectl`, `kind` |
 | **Phase 7** | Helm Charts | `helm/cloudops/` chart (`Chart.yaml`, `values.yaml`, `values-local.yaml`, templates), `helm lint` & `helm template` validation | `helm` |
 | **Phase 8** | Monitoring & Observability | Prometheus scrape config, alert rules, Grafana datasources & provisioned dashboards, backend `/metrics` verification | `prometheus`, `grafana` (Docker/K8s) |

@@ -1,7 +1,7 @@
 {
-  "name": "cloudops-backend",
+  "name": "nexops-backend",
   "version": "0.2.0",
-  "description": "CloudOps End-to-End DevOps Automation Platform REST API",
+  "description": "NexOps End-to-End DevOps Automation Platform REST API",
   "type": "module",
   "main": "src/server.js",
   "scripts": {

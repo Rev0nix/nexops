@@ -13,7 +13,7 @@ const server = app.listen(config.PORT, () => {
       corsOrigins: config.corsOrigins,
       databaseConfigured: Boolean(config.effectiveDatabaseUrl)
     },
-    "CloudOps backend server listening"
+    "NexOps backend server listening"
   );
 });
 

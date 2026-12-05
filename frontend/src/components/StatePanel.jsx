@@ -27,7 +27,7 @@ export function ErrorState({ error, onRetry }) {
           <div>
             <h3 className="text-sm font-semibold">Backend request failed</h3>
             <p className="mt-1 text-sm opacity-90">
-              {error?.message || "Could not connect to the CloudOps API."}
+              {error?.message || "Could not connect to the NexOps API."}
             </p>
             {error?.code && (
               <p className="mt-1 font-mono text-xs opacity-75">
