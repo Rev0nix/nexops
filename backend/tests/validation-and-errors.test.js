@@ -1,8 +1,13 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { clearTestPool, setPoolForTesting } from "../src/db/pool.js";
 
 const app = createApp();
+
+afterEach(() => {
+  clearTestPool();
+});
 
 describe("Validation and Centralized Error Handling", () => {
   it("returns 400 VALIDATION_ERROR for invalid query params on /api/v1/services", async () => {
@@ -20,12 +25,26 @@ describe("Validation and Centralized Error Handling", () => {
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
   });
 
-  it("returns 503 DATABASE_NOT_CONFIGURED for valid POST /api/v1/services in Phase 2", async () => {
+  it("returns 503 DATABASE_UNAVAILABLE when database connection refuses queries", async () => {
+    setPoolForTesting({
+      query: async () => {
+        const err = new Error("connect ECONNREFUSED 127.0.0.1:5432");
+        err.code = "ECONNREFUSED";
+        throw err;
+      },
+      connect: async () => {
+        const err = new Error("connect ECONNREFUSED 127.0.0.1:5432");
+        err.code = "ECONNREFUSED";
+        throw err;
+      }
+    });
+
     const res = await request(app)
       .post("/api/v1/services")
       .send({ name: "payments-api", environment: "staging", owner: "sre" });
     expect(res.status).toBe(503);
-    expect(res.body.error.code).toBe("DATABASE_NOT_CONFIGURED");
+    expect(res.body.error.code).toBe("DATABASE_UNAVAILABLE");
+    expect(res.body.error.message).not.toContain("127.0.0.1");
   });
 
   it("returns 400 INVALID_JSON on malformed JSON payload", async () => {

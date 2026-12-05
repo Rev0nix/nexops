@@ -17,14 +17,32 @@ export function ApiStatusProvider({ children }) {
 
   const checkHealth = useCallback(async (signal) => {
     try {
-      const [h, r] = await Promise.all([
-        api.getHealth({ signal }),
-        api.getReady({ signal })
-      ]);
-      if (!signal?.aborted) {
-        setHealth(h);
-        setReady(r);
-        setStatus("connected");
+      const h = await api.getHealth({ signal });
+      if (signal?.aborted) return;
+      setHealth(h);
+
+      try {
+        const r = await api.getReady({ signal });
+        if (!signal?.aborted) {
+          setReady(r);
+          setStatus("connected");
+        }
+      } catch (readyErr) {
+        if (!signal?.aborted) {
+          setReady({
+            status: "not_ready",
+            mode: "postgresql",
+            checks: {
+              api: { status: "up", connected: true },
+              database: {
+                status: "unavailable",
+                connected: false,
+                message: readyErr?.message
+              }
+            }
+          });
+          setStatus(readyErr?.status === 503 ? "degraded" : "connected");
+        }
       }
     } catch {
       if (!signal?.aborted) {

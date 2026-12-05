@@ -27,16 +27,40 @@ export const api = {
       validate: (d) => isObject(d) && Array.isArray(d.items)
     });
   },
+  createService(payload, options) {
+    return requestJson(`${getApiBaseUrl()}/services`, {
+      ...options,
+      method: "POST",
+      body: JSON.stringify(payload),
+      validate: (d) => isObject(d) && isObject(d.item)
+    });
+  },
   getPipelines(options) {
     return requestJson(`${getApiBaseUrl()}/pipelines`, {
       ...options,
       validate: (d) => isObject(d) && Array.isArray(d.items)
     });
   },
+  createPipelineRun(payload, options) {
+    return requestJson(`${getApiBaseUrl()}/pipelines`, {
+      ...options,
+      method: "POST",
+      body: JSON.stringify(payload),
+      validate: (d) => isObject(d) && isObject(d.item)
+    });
+  },
   getDeployments(options) {
     return requestJson(`${getApiBaseUrl()}/deployments`, {
       ...options,
       validate: (d) => isObject(d) && Array.isArray(d.items)
+    });
+  },
+  createDeployment(payload, options) {
+    return requestJson(`${getApiBaseUrl()}/deployments`, {
+      ...options,
+      method: "POST",
+      body: JSON.stringify(payload),
+      validate: (d) => isObject(d) && isObject(d.item)
     });
   },
   getDocker(options) {
@@ -61,6 +85,14 @@ export const api = {
     return requestJson(`${getApiBaseUrl()}/infrastructure`, {
       ...options,
       validate: (d) => isObject(d) && isObject(d.terraform) && isObject(d.aws)
+    });
+  },
+  createInfraResource(payload, options) {
+    return requestJson(`${getApiBaseUrl()}/infrastructure`, {
+      ...options,
+      method: "POST",
+      body: JSON.stringify(payload),
+      validate: (d) => isObject(d) && isObject(d.item)
     });
   },
   getActivity({ category, limit = 30, ...options } = {}) {

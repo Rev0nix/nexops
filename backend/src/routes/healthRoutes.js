@@ -16,21 +16,26 @@ router.get("/health", (_req, res) => {
   });
 });
 
-router.get("/ready", (_req, res) => {
-  const database = getDatabaseStatus();
+router.get("/ready", async (_req, res, next) => {
+  try {
+    const database = await getDatabaseStatus();
+    const isReady = database.connected === true;
 
-  res.status(200).json({
-    status: "ready",
-    mode: "phase-2-api",
-    checks: {
-      api: {
-        status: "up",
-        connected: true
+    res.status(isReady ? 200 : 503).json({
+      status: isReady ? "ready" : "not_ready",
+      mode: "postgresql",
+      checks: {
+        api: {
+          status: "up",
+          connected: true
+        },
+        database
       },
-      database
-    },
-    timestamp: new Date().toISOString()
-  });
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get("/metrics", async (_req, res, next) => {

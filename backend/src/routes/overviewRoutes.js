@@ -1,31 +1,39 @@
 import { Router } from "express";
-import { getDatabaseStatus } from "../db/status.js";
-import { getAllIntegrationsStatus } from "../services/integrationsService.js";
-import { getMonitoringSnapshot } from "../services/metricsService.js";
+import { getOverviewSummary } from "../db/repositories/overviewRepository.js";
 import { getDockerOverview } from "../services/dockerService.js";
+import { getAllIntegrationsStatus } from "../services/integrationsService.js";
 import { getKubernetesOverview } from "../services/kubernetesService.js";
+import { getMonitoringSnapshot } from "../services/metricsService.js";
 
 const router = Router();
 
 router.get("/", async (_req, res, next) => {
   try {
-    const [integrationsData, monitoring, docker, kubernetes] = await Promise.all([
-      getAllIntegrationsStatus(),
-      getMonitoringSnapshot(),
-      getDockerOverview(),
-      getKubernetesOverview()
-    ]);
+    const [overview, integrationsData, monitoring, docker, kubernetes] =
+      await Promise.all([
+        getOverviewSummary(),
+        getAllIntegrationsStatus(),
+        getMonitoringSnapshot(),
+        getDockerOverview(),
+        getKubernetesOverview()
+      ]);
 
-    const database = getDatabaseStatus();
+    const dbIntegration = integrationsData.integrations.database;
 
     res.status(200).json({
       timestamp: new Date().toISOString(),
-      storage: database,
+      storage: {
+        status: dbIntegration.status,
+        configured: dbIntegration.connected,
+        connected: dbIntegration.connected,
+        databaseName: dbIntegration.databaseName,
+        migrations: dbIntegration.migrations
+      },
       counts: {
-        services: null,
-        deployments: null,
-        pipelineRuns: null,
-        infraResources: null,
+        services: overview.counts.services,
+        deployments: overview.counts.deployments,
+        pipelineRuns: overview.counts.pipelineRuns,
+        infraResources: overview.counts.infraResources,
         dockerContainersRunning: docker.connected
           ? docker.summary.runningContainers
           : null,
@@ -36,9 +44,9 @@ router.get("/", async (_req, res, next) => {
         httpRequestsTotal: monitoring.http.totalRequests,
         httpErrorRatePercent: monitoring.http.errorRatePercent
       },
-      recentDeployments: [],
-      recentPipelines: [],
-      recentActivity: [],
+      recentDeployments: overview.recentDeployments,
+      recentPipelines: overview.recentPipelines,
+      recentActivity: overview.recentActivity,
       integrations: integrationsData.integrations
     });
   } catch (err) {

@@ -6,14 +6,14 @@ import { getKubernetesOverview } from "./kubernetesService.js";
 import { checkPrometheusStatus } from "./monitoringService.js";
 
 export async function getAllIntegrationsStatus() {
-  const [docker, kubernetes, prometheus, github] = await Promise.all([
+  const [database, docker, kubernetes, prometheus, github] = await Promise.all([
+    getDatabaseStatus(),
     getDockerOverview(),
     getKubernetesOverview(),
     checkPrometheusStatus(),
     fetchGitHubPipelineRuns()
   ]);
 
-  const database = getDatabaseStatus();
   const infrastructure = getInfrastructureStatus();
 
   return {
@@ -23,7 +23,9 @@ export async function getAllIntegrationsStatus() {
         name: "PostgreSQL",
         status: database.status,
         connected: database.connected,
-        phase: database.phase,
+        phase: 3,
+        databaseName: database.databaseName || null,
+        migrations: database.migrations || null,
         message: database.message
       },
       docker: {

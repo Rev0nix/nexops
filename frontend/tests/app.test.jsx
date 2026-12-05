@@ -8,37 +8,62 @@ import { api } from "../src/api/endpoints.js";
 function mockStandardApi(overrides = {}) {
   vi.spyOn(api, "getHealth").mockResolvedValue({
     status: "ok",
-    version: "0.2.0",
+    version: "0.3.0",
     environment: "test",
     uptimeSeconds: 42
   });
   vi.spyOn(api, "getReady").mockResolvedValue({
     status: "ready",
-    mode: "phase-2-api",
+    mode: "postgresql",
     checks: {
       api: { status: "up", connected: true },
-      database: { status: "not_configured", configured: false, phase: 3 }
+      database: { status: "up", connected: true, databaseName: "cloudops" }
     }
   });
   vi.spyOn(api, "getOverview").mockResolvedValue({
-    storage: { status: "not_configured", configured: false, phase: 3 },
+    storage: { status: "up", configured: true, connected: true, databaseName: "cloudops" },
     counts: {
-      services: null,
-      deployments: null,
-      pipelineRuns: null,
-      infraResources: null,
+      services: 1,
+      deployments: 1,
+      pipelineRuns: 1,
+      infraResources: 0,
       dockerContainersRunning: 2,
       kubernetesPods: null
     },
     runtime: { uptimeSeconds: 42, httpRequestsTotal: 5, httpErrorRatePercent: 0 },
+    recentDeployments: [
+      {
+        id: "dep-1",
+        serviceName: "cloudops-api",
+        environment: "development",
+        imageTag: "v0.3.0",
+        status: "succeeded",
+        triggeredBy: "Rev0nix"
+      }
+    ],
+    recentActivity: [
+      {
+        id: "act-1",
+        title: "Service registered: cloudops-api",
+        message: "Registered service cloudops-api",
+        createdAt: "2026-12-05T12:00:00.000Z"
+      }
+    ],
     integrations: {
-      database: { name: "PostgreSQL", status: "not_configured", phase: 3, message: "Pending Phase 3" },
+      database: { name: "PostgreSQL", status: "up", connected: true, phase: 3, databaseName: "cloudops", message: "Connected to PostgreSQL" },
       docker: { name: "Docker Engine", status: "connected", phase: 4, message: "Connected" },
       kubernetes: { name: "Kubernetes", status: "not_connected", phase: 6, message: "Not connected" }
     }
   });
+  vi.spyOn(api, "getServices").mockResolvedValue({
+    storage: { status: "up", connected: true },
+    items: [{ id: "svc-1", name: "cloudops-api", environment: "development" }]
+  });
+  vi.spyOn(api, "createService").mockResolvedValue({
+    item: { id: "svc-2", name: "worker-api", environment: "development" }
+  });
   vi.spyOn(api, "getPipelines").mockResolvedValue({
-    storage: { status: "not_configured", phase: 3 },
+    storage: { status: "up", connected: true },
     githubActions: { status: "unavailable", connected: false, repo: "Rev0nix/cloudops-platform", reason: "Not published yet" },
     items: []
   });
@@ -48,7 +73,7 @@ function mockStandardApi(overrides = {}) {
     engine: { serverVersion: "29.10.1", operatingSystem: "Ubuntu 24.04", architecture: "x86_64" },
     summary: { totalContainers: 1, runningContainers: 1, stoppedContainers: 0, totalImages: 1 },
     containers: [
-      { id: "abc123def456", name: "sample-db", image: "postgres:16-alpine", state: "running", health: "healthy", status: "Up 2 hours (healthy)" }
+      { id: "abc123def456", name: "cloudops-postgres", image: "postgres:16-alpine", state: "running", health: "healthy", status: "Up 2 hours (healthy)" }
     ],
     images: [{ id: "img123456789", tags: ["postgres:16-alpine"], sizeBytes: 250000000 }]
   });
@@ -98,12 +123,12 @@ function mockStandardApi(overrides = {}) {
     resources: []
   });
   vi.spyOn(api, "getActivity").mockResolvedValue({
-    storage: { status: "not_configured", phase: 3 },
+    storage: { status: "up", connected: true },
     items: []
   });
   vi.spyOn(api, "getIntegrations").mockResolvedValue({
     integrations: {
-      database: { name: "PostgreSQL", status: "not_configured", message: "Pending Phase 3" }
+      database: { name: "PostgreSQL", status: "up", connected: true, message: "Connected to PostgreSQL" }
     }
   });
 
@@ -113,7 +138,7 @@ function mockStandardApi(overrides = {}) {
 }
 
 describe("CloudOps Frontend Dashboard", () => {
-  it("renders Overview page and navigates across all dashboard routes", async () => {
+  it("renders Overview with persisted records and navigates across all routes", async () => {
     mockStandardApi();
     const user = userEvent.setup();
 
@@ -124,14 +149,14 @@ describe("CloudOps Frontend Dashboard", () => {
     );
 
     expect(await screen.findByText("Platform Overview")).toBeInTheDocument();
-    expect(screen.getByText("Integration Connection Matrix")).toBeInTheDocument();
-    expect(screen.getByText("API Connected")).toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL: Connected")).toBeInTheDocument();
+    expect(screen.getByText("Service registered: cloudops-api")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "CI/CD Pipeline" }));
     expect(await screen.findByText("No Pipeline Executions Found")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Docker" }));
-    expect(await screen.findByText("sample-db")).toBeInTheDocument();
+    expect(await screen.findByText("cloudops-postgres")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Kubernetes" }));
     expect(await screen.findByText("Cluster Status: Not Connected")).toBeInTheDocument();
@@ -141,13 +166,37 @@ describe("CloudOps Frontend Dashboard", () => {
     expect(screen.getByText("Node.js Process Memory (MB)")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Infrastructure" }));
-    expect(await screen.findByText("No Cloud Resources Provisioned")).toBeInTheDocument();
+    expect(await screen.findByText("No Infrastructure Resources Tracked")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Activity" }));
     expect(await screen.findByText("No Activity Events Recorded")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Settings" }));
     expect(await screen.findByText("Platform Settings & Diagnostics")).toBeInTheDocument();
+  });
+
+  it("submits a new service from the Overview form", async () => {
+    mockStandardApi();
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await screen.findByText("Platform Overview");
+    await user.click(screen.getByRole("button", { name: /Register Service/i }));
+    await user.type(screen.getByPlaceholderText(/service-name/i), "worker-api");
+    await user.click(screen.getByRole("button", { name: /Save Service/i }));
+
+    await waitFor(() => {
+      expect(api.createService).toHaveBeenCalledWith({
+        name: "worker-api",
+        environment: "development",
+        owner: "platform-team"
+      });
+    });
   });
 
   it("toggles between dark and light theme", async () => {
@@ -162,8 +211,7 @@ describe("CloudOps Frontend Dashboard", () => {
     );
 
     await screen.findByText("Platform Overview");
-    const themeButton = screen.getByRole("button", { name: /Switch to light theme/i });
-    await user.click(themeButton);
+    await user.click(screen.getByRole("button", { name: /Switch to light theme/i }));
     expect(document.documentElement.classList.contains("dark")).toBe(false);
 
     await user.click(screen.getByRole("button", { name: /Switch to dark theme/i }));
@@ -188,11 +236,13 @@ describe("CloudOps Frontend Dashboard", () => {
   it("displays an error state and retries when API request fails", async () => {
     const overviewMock = vi
       .fn()
-      .mockRejectedValueOnce(new Error("Connection refused"))
+      .mockRejectedValueOnce(new Error("PostgreSQL database is currently unavailable."))
       .mockResolvedValueOnce({
-        storage: { status: "not_configured", configured: false, phase: 3 },
-        counts: {},
+        storage: { status: "up", configured: true, connected: true },
+        counts: { services: 0, deployments: 0, pipelineRuns: 0, infraResources: 0 },
         runtime: { uptimeSeconds: 10, httpRequestsTotal: 1 },
+        recentDeployments: [],
+        recentActivity: [],
         integrations: {}
       });
 
@@ -206,7 +256,7 @@ describe("CloudOps Frontend Dashboard", () => {
     );
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Connection refused");
+    expect(alert).toHaveTextContent("PostgreSQL database is currently unavailable.");
 
     await user.click(screen.getByRole("button", { name: /Retry/i }));
     await waitFor(() => {
