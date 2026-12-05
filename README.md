@@ -2,7 +2,7 @@
 
 A production-oriented DevOps, SRE, and Cloud Engineering portfolio project demonstrating an end-to-end software delivery lifecycle from local development to Kubernetes, Helm, observability, Terraform/AWS, and GitOps with Argo CD.
 
-> **Current Status:** Phase 3 complete (PostgreSQL 16 integration, versioned SQL migrations, repository layer, and persistent dashboard API on branch `feature/phase-3-postgresql`).
+> **Current Status:** Phase 4 complete (Multi-stage non-root Dockerfiles, Nginx SPA reverse proxy, hardened Docker Compose stack on branch `feature/phase-4-docker`).
 
 ## Repository Layout
 
@@ -10,123 +10,133 @@ A production-oriented DevOps, SRE, and Cloud Engineering portfolio project demon
 cloudops-platform/
 ├── .github/workflows/   # GitHub Actions CI & Docker/Trivy pipelines (Phase 5)
 ├── argocd/              # Argo CD Application and GitOps manifests (Phase 10)
-├── backend/             # Node.js + Express REST API, PostgreSQL layer, /metrics
+├── backend/             # Node.js + Express REST API, Dockerfile, PostgreSQL layer
 ├── docs/                # Architecture, guides, runbooks, and implementation plan
-├── frontend/            # React + Vite + Tailwind DevOps/SRE dashboard
+├── frontend/            # React + Vite + Tailwind dashboard, Dockerfile, nginx.conf
 ├── helm/cloudops/       # Reusable Helm chart (Phase 7)
 ├── k8s/                 # Kubernetes manifests (Phase 6)
 ├── monitoring/          # Prometheus & Grafana configuration (Phase 8)
 ├── scripts/             # Database init and automation scripts
-└── terraform/           # Optional AWS infrastructure modules (Phase 9)
+├── terraform/           # Optional AWS infrastructure modules (Phase 9)
+└── docker-compose.yml   # Full-stack Compose setup (postgres, migrate, backend, frontend)
 ```
 
 ---
 
-## Local Development (Phase 3)
+## Option A: Run the Full Stack with Docker Compose (Phase 4)
 
 ### Prerequisites
-- **Node.js** `>= 20` (tested on `v26.12.1`) and **npm** (`11.20.0`)
-- **Docker** and **Docker Compose** (for PostgreSQL 16 Alpine and optional Docker Engine telemetry)
+- **Docker** `>= 24` and **Docker Compose** `>= v2` (tested on Docker `29.10.1` / Compose `v5.8.1`)
+- No host Node.js installation required to run via Docker Compose
 
 ### 1. Environment Configuration
-
-Copy `.env.example` to `.env` before starting PostgreSQL or the backend (never commit `.env`):
 
 ```bash
 cp .env.example .env
 ```
 
-Review and update `POSTGRES_PASSWORD`, `DATABASE_URL`, and `TEST_DATABASE_URL` in `.env`.
-Key PostgreSQL defaults:
-- Bound strictly to localhost: `127.0.0.1:5432`
-- Development database: `cloudops`
-- Isolated integration test database: `cloudops_test`
-- Pool timeouts: `DB_POOL_MAX=10`, `DB_CONNECTION_TIMEOUT_MS=5000`, `DB_STATEMENT_TIMEOUT_MS=10000`
+Review and update `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`, and `CORS_ORIGIN` in `.env` (never commit `.env`):
+- `FRONTEND_PORT=3000` (Nginx UI exposed on `http://localhost:3000`)
+- `COMPOSE_VITE_API_BASE_URL=/api/v1` (browser calls `/api/v1` on Nginx, which proxies internally to `http://backend:4000`)
+- `CORS_ORIGIN=http://localhost:5173,http://localhost:3000`
+- `POSTGRES_PORT=5432` (bound strictly to `127.0.0.1:5432` on the host)
 
-### 2. Start PostgreSQL 16 (Docker Compose)
+### 2. Build & Start All Services
 
 ```bash
-# Start PostgreSQL 16 Alpine with persistent volume cloudops_postgres_data
+docker compose up -d --build
+```
+
+Startup sequence:
+1. `cloudops-postgres` (`postgres:16-alpine`) starts and passes `pg_isready` health check.
+2. `cloudops-migrate` runs `node src/db/cli.js migrate` once and exits `0`.
+3. `cloudops-backend` (`node:22-alpine`, non-root `node` UID `1000`) starts and passes `/health` health check.
+4. `cloudops-frontend` (`nginxinc/nginx-unprivileged:1.27-alpine`, non-root `nginx` UID `101`) starts and passes `/nginx-health` health check.
+
+Open `http://localhost:3000` in your browser.
+
+### 3. Inspect Status, Health & Logs
+
+```bash
+# Check container states and health checks
+docker compose ps -a
+
+# Follow live logs across all services
+docker compose logs -f
+
+# Check individual service logs
+docker compose logs --tail=50 backend
+```
+
+### 4. Stop Containers Safely (Preserving Data)
+
+```bash
+# Stop and remove containers & network while PRESERVING PostgreSQL volume cloudops_postgres_data
+docker compose down
+```
+
+> **Warning:** Never run `docker compose down -v` routinely—the `-v` flag permanently deletes the `cloudops_postgres_data` volume and all persisted records.
+
+### 5. Database Backup & Restore
+
+```bash
+# Backup PostgreSQL database to a local SQL file
+docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-cloudops_user}" "${POSTGRES_DB:-cloudops}" > backup-$(date +%Y%m%d-%H%M%S).sql
+
+# Restore from a backup SQL file
+cat backup-file.sql | docker compose exec -T postgres psql -U "${POSTGRES_USER:-cloudops_user}" -d "${POSTGRES_DB:-cloudops}"
+```
+
+### 6. Production Considerations
+
+- Local Docker Compose is **not** a production server: place a TLS-terminating reverse proxy/load balancer in front of Nginx, inject secrets via a secrets manager rather than `.env` files, pin immutable image digests, and never publish PostgreSQL (`5432`) to a public network interface.
+- Hardening enabled in `docker-compose.yml`: non-root runtime users, `read_only: true` root filesystems (with scoped `tmpfs` mounts), `cap_drop: [ALL]`, `no-new-privileges:true`, internal bridge network `cloudops_internal`, and CPU/memory limits.
+
+---
+
+## Option B: Local Development Without Containers (Phases 2–3)
+
+### Prerequisites
+- **Node.js** `>= 20` (tested on `v26.12.1`) and **npm** (`11.20.0`)
+- **Docker** (for PostgreSQL 16 Alpine)
+
+```bash
+# Start only PostgreSQL
 npm run db:up
 
-# Verify container health
-docker compose ps
-```
-
-### 3. Run Database Migrations & Check Status
-
-```bash
-# Apply versioned SQL migrations (safe & idempotent)
+# Apply migrations & check status
 npm run db:migrate
-
-# Inspect applied vs pending migrations
 npm run db:status
-```
 
-### 4. Install Dependencies & Start App
-
-```bash
+# Install dependencies & start dev servers
 npm --prefix backend install
 npm --prefix frontend install
-
-# Terminal 1: Start Express API (port 4000)
-npm run dev:backend
-
-# Terminal 2: Start React + Vite dashboard (port 5173)
-npm run dev:frontend
+npm run dev:backend   # http://localhost:4000
+npm run dev:frontend  # http://localhost:5173
 ```
 
-Open `http://localhost:5173` in your browser.
+---
 
-### 5. Backend Endpoints
-
-- `GET /health` — Application health, uptime, version, environment.
-- `GET /ready` — API readiness and live PostgreSQL + migration connectivity (`200` when ready, `503` when DB unavailable).
-- `GET /metrics` — Prometheus-compatible metrics via `prom-client`.
-- `GET /api/v1/overview` — Live PostgreSQL counts, recent deployments/activity, runtime metrics, and integration matrix.
-- `GET /api/v1/services` / `POST /api/v1/services` — Paginated service registry persisted in PostgreSQL.
-- `GET /api/v1/pipelines` / `POST /api/v1/pipelines` — Pipeline runs and ordered stages persisted in PostgreSQL (+ optional GitHub Actions telemetry).
-- `GET /api/v1/deployments` / `POST /api/v1/deployments` — Deployment records persisted in PostgreSQL with foreign-key validation.
-- `GET /api/v1/infrastructure` / `POST /api/v1/infrastructure` — Tracked infrastructure resource inventory + Terraform/AWS/Argo CD status.
-- `GET /api/v1/activity` — Filterable, paginated audit trail persisted in PostgreSQL.
-- `GET /api/v1/docker` — Live Docker Engine containers & images via `/var/run/docker.sock`.
-- `GET /api/v1/kubernetes` — Cluster connection status (Phase 6).
-- `GET /api/v1/monitoring` — Live process/host/HTTP metrics & Prometheus status (Phase 8).
-- `GET /api/v1/integrations` — Combined integration connection status.
-
-### 6. Linting, Testing & Production Build
-
-Integration tests run strictly against the isolated `cloudops_test` database (`TEST_DATABASE_URL`) and refuse to execute against non-test databases.
+## Linting, Testing & Build
 
 ```bash
 # Lint backend and frontend
 npm run lint
 
-# Run all unit + PostgreSQL integration + frontend tests
+# Run backend unit tests, PostgreSQL integration tests (cloudops_test), and frontend tests
 npm test
-
-# Run only PostgreSQL integration tests
-npm --prefix backend run test:integration
 
 # Build frontend production bundle (frontend/dist/)
 npm run build:frontend
 ```
 
-### 7. Stopping PostgreSQL & Managing Data
+---
 
-```bash
-# Stop container while preserving persistent volume cloudops_postgres_data
-npm run db:down
+## Troubleshooting
 
-# Stop container AND permanently delete database volume (destructive!)
-docker compose down -v
-```
-
-### Troubleshooting
-
-- **Port `5432` already in use:** Check existing listeners with `ss -tlnp | grep :5432` and update `POSTGRES_PORT`, `DATABASE_URL`, and `TEST_DATABASE_URL` in `.env` if needed.
-- **`/ready` returns `503 not_ready`:** Confirm `cloudops-postgres` is healthy via `docker compose ps` and that `.env` credentials match the initialized database volume.
-- **Migration checksum mismatch:** Never edit an already-applied migration SQL file; create a new versioned file (`007_*.sql`).
-- **CORS blocked in browser:** Ensure `CORS_ORIGIN` in `.env` matches the exact frontend origin (default `http://localhost:5173`).
+- **Port already in use (`3000`, `4000`, or `5432`):** Check listeners with `ss -tlnp | grep -E ':(3000|4000|5432)\b'` and adjust `FRONTEND_PORT`, `PORT`, or `POSTGRES_PORT` in `.env`.
+- **`cloudops-backend` fails to start after `.env` password change:** Existing PostgreSQL data in `cloudops_postgres_data` retains the password set on first initialization. Either restore the matching `POSTGRES_PASSWORD` or reset the dev volume explicitly (`docker compose down -v`).
+- **Nginx returns `502 Bad Gateway` on `/api/*`:** Confirm `cloudops-backend` is healthy (`docker compose ps`) and inspect `docker compose logs backend`.
+- **Docker page in UI shows `Unavailable`:** By design, `docker-compose.yml` does **not** mount `/var/run/docker.sock` into `cloudops-backend` for least-privilege container security.
 
 See [docs/implementation-plan.md](docs/implementation-plan.md) for the full 11-phase roadmap.
