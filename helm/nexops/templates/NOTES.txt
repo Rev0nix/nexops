@@ -1,0 +1,9 @@
+NexOps has been deployed to Kubernetes (namespace: {{ .Release.Namespace }}).
+
+Access the application on kind (nexops-local):
+  Frontend UI:  http://127.0.0.1:{{ .Values.frontend.service.nodePort }}
+  Backend API:  http://127.0.0.1:{{ .Values.backend.service.nodePort }}/health
+
+Useful commands:
+  kubectl -n {{ .Release.Namespace }} get pods,svc,pvc,jobs
+  helm status {{ .Release.Name }} -n {{ .Release.Namespace }}

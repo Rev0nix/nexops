@@ -264,4 +264,65 @@ describe("NexOps Frontend Dashboard", () => {
     });
     expect(overviewMock).toHaveBeenCalledTimes(2);
   });
+
+  it("renders connected Kubernetes resources when cluster API is available", async () => {
+    mockStandardApi({
+      getKubernetes: async () => ({
+        status: "connected",
+        connected: true,
+        namespace: "nexops",
+        cluster: { gitVersion: "v1.33.0" },
+        summary: { nodes: 1, namespaces: 4, pods: 3, deployments: 3, services: 3 },
+        nodes: [
+          {
+            name: "nexops-local-control-plane",
+            status: "ready",
+            kubeletVersion: "v1.33.0",
+            cpuCapacity: "8",
+            memoryCapacity: "14Gi"
+          }
+        ],
+        namespaces: [{ name: "nexops", status: "Active" }],
+        deployments: [
+          {
+            name: "nexops-backend",
+            replicas: 1,
+            readyReplicas: 1,
+            updatedReplicas: 1,
+            availableReplicas: 1,
+            status: "healthy"
+          }
+        ],
+        pods: [
+          {
+            name: "nexops-backend-xyz",
+            phase: "Running",
+            ready: "1/1",
+            restarts: 0,
+            nodeName: "nexops-local-control-plane",
+            podIP: "10.244.0.8",
+            resources: [{ container: "backend", requests: { cpu: "100m", memory: "128Mi" } }]
+          }
+        ],
+        services: [
+          {
+            name: "backend",
+            type: "NodePort",
+            clusterIP: "10.96.0.2",
+            ports: [{ port: 4000, nodePort: 30081, protocol: "TCP" }]
+          }
+        ]
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/kubernetes"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("nexops-backend-xyz")).toBeInTheDocument();
+    expect(screen.getAllByText("nexops-local-control-plane")).toHaveLength(2);
+    expect(screen.getByText("K8s v1.33.0")).toBeInTheDocument();
+  });
 });

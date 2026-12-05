@@ -64,8 +64,8 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 | **Phase 3** | PostgreSQL Integration | Versioned SQL migrations, connection pool, repositories, transactional CRUD for services/deployments/pipelines/events/infra, integration tests | `docker` (Postgres 16 Alpine), `pg` (**Complete**) |
 | **Phase 4** | Docker & Docker Compose | Multi-stage non-root Dockerfiles (frontend Nginx + backend Node), `docker-compose.yml`, named volume persistence, healthchecks | `docker`, `docker compose` (**Complete**) |
 | **Phase 5** | GitHub Actions CI/CD | `.github/workflows/ci.yml`, lint/test/build, Trivy fs & image scans, minimal permissions | GitHub Actions, Trivy (**Complete**) |
-| **Phase 6** | Local Kubernetes (`kind`) | `k8s/` manifests (Namespace, Deployments, Services, PVC, ConfigMap, Secret template, Ingress, probes, resource limits) | `kubectl`, `kind` |
-| **Phase 7** | Helm Charts | `helm/cloudops/` chart (`Chart.yaml`, `values.yaml`, `values-local.yaml`, templates), `helm lint` & `helm template` validation | `helm` |
+| **Phase 6** | Local Kubernetes (`kind`) & Helm | `k8s/base/` manifests, `helm/nexops/` chart, `nexops-local` kind cluster, RBAC, probes, PVC persistence, live K8s API dashboard integration | `kubectl`, `kind`, `helm` (**Complete**) |
+| **Phase 7** | Helm Charts (Covered in Phase 6) | `helm/nexops/` chart (`Chart.yaml`, `values.yaml`, templates), `helm lint` & `helm template` validation | `helm` (**Complete**) |
 | **Phase 8** | Monitoring & Observability | Prometheus scrape config, alert rules, Grafana datasources & provisioned dashboards, backend `/metrics` verification | `prometheus`, `grafana` (Docker/K8s) |
 | **Phase 9** | Terraform & Optional AWS | Modular Terraform (`networking`, `ecr`, `iam`, `compute`), cost breakdown, `terraform plan` only (no apply without approval) | `terraform`, `aws` |
 | **Phase 10** | Argo CD GitOps | `argocd/` Application & AppProject manifests, automated sync/self-heal config, live Git-to-cluster sync & rollback guide | `kubectl`, Argo CD |
