@@ -64,7 +64,7 @@ function mockStandardApi(overrides = {}) {
   });
   vi.spyOn(api, "getPipelines").mockResolvedValue({
     storage: { status: "up", connected: true },
-    githubActions: { status: "unavailable", connected: false, repo: "Rev0nix/cloudops-platform", reason: "Not published yet" },
+    githubActions: { status: "unavailable", connected: false, repo: "Rev0nix/nexops", reason: "Not published yet" },
     items: []
   });
   vi.spyOn(api, "getDocker").mockResolvedValue({
@@ -137,7 +137,7 @@ function mockStandardApi(overrides = {}) {
   });
 }
 
-describe("CloudOps Frontend Dashboard", () => {
+describe("NexOps Frontend Dashboard", () => {
   it("renders Overview with persisted records and navigates across all routes", async () => {
     mockStandardApi();
     const user = userEvent.setup();

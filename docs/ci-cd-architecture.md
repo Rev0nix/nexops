@@ -1,6 +1,6 @@
 # CI/CD Pipeline Architecture (Phase 5)
 
-CloudOps uses GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) to validate code quality, PostgreSQL integration, production builds, Docker images, and container/repository security on every pull request to `main`, push to `main`, or manual dispatch.
+NexOps uses GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) to validate code quality, PostgreSQL integration, production builds, Docker images, and container/repository security on every pull request to `main`, push to `main`, or manual dispatch.
 
 ## Pipeline Flow
 

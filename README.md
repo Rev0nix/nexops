@@ -1,13 +1,13 @@
-# CloudOps — End-to-End DevOps Automation Platform
+# NexOps — End-to-End DevOps Automation Platform
 
-A production-oriented DevOps, SRE, and Cloud Engineering portfolio project demonstrating an end-to-end software delivery lifecycle from local development to Kubernetes, Helm, observability, Terraform/AWS, and GitOps with Argo CD.
+NexOps is a production-oriented cloud and DevOps engineering platform featuring Docker, Kubernetes, CI/CD automation, infrastructure monitoring, and security scanning.
 
 > **Current Status:** Phase 5 complete (GitHub Actions CI pipeline & Trivy vulnerability/misconfig/secret scanning on branch `feature/phase-5-github-actions`).
 
 ## Repository Layout
 
 ```text
-cloudops-platform/
+nexops/
 ├── .github/workflows/   # GitHub Actions CI & Docker/Trivy pipelines (Phase 5)
 ├── argocd/              # Argo CD Application and GitOps manifests (Phase 10)
 ├── backend/             # Node.js + Express REST API, Dockerfile, PostgreSQL layer
@@ -134,7 +134,7 @@ npm run build:frontend
 
 ## GitHub Actions CI/CD & Security Scanning (Phase 5)
 
-CloudOps runs automated validation via [.github/workflows/ci.yml](.github/workflows/ci.yml). See [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md) for the Mermaid pipeline diagram.
+NexOps runs automated validation via [.github/workflows/ci.yml](.github/workflows/ci.yml). See [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md) for the Mermaid pipeline diagram.
 
 ### Workflow Triggers & Concurrency
 - **Triggers:** `pull_request` targeting `main`, `push` to `main`, and manual `workflow_dispatch`.
@@ -148,7 +148,7 @@ CloudOps runs automated validation via [.github/workflows/ci.yml](.github/workfl
 4. **`docker`:** Validates `docker compose config -q`, builds the backend and frontend Docker images (`push: false`), and scans both built images with Trivy (`HIGH,CRITICAL`, `exit-code: 1`).
 
 ### Inspecting & Fixing CI Failures
-1. Open the **Actions** tab on GitHub (`https://github.com/Rev0nix/cloudops-platform/actions`) and select the failed workflow run and job.
+1. Open the **Actions** tab on GitHub (`https://github.com/Rev0nix/nexops/actions`) and select the failed workflow run and job.
 2. **Backend lint/test failures:** Reproduce locally with `npm run lint:backend` and `npm --prefix backend test` (requires Dockerized Postgres running for integration tests).
 3. **Frontend lint/test/build failures:** Reproduce with `npm run lint:frontend && npm run test:frontend && npm run build:frontend`.
 4. **Docker/Trivy failures:** Validate Compose (`docker compose config -q`), rebuild images (`docker compose build`), and run Trivy locally (`docker run --rm ... aquasec/trivy`) to inspect affected packages or misconfigurations.

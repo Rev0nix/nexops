@@ -1,4 +1,4 @@
-name: CloudOps CI
+name: NexOps CI
 
 on:
   pull_request:

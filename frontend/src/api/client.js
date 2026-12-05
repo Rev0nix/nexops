@@ -80,7 +80,7 @@ export async function requestJson(url, options = {}) {
       });
     }
     throw new ApiError(
-      err?.message || "Unable to reach CloudOps backend API",
+      err?.message || "Unable to reach NexOps backend API",
       { code: "NETWORK_ERROR" }
     );
   } finally {

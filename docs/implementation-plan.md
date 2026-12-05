@@ -1,4 +1,4 @@
-# CloudOps — Architecture & Implementation Plan
+# NexOps — Architecture & Implementation Plan
 
 ## 1. Environment Inspection Summary (Ubuntu 24.04.5 LTS)
 
@@ -47,7 +47,7 @@
 Every dashboard module is backed by live integrations or real PostgreSQL records and explicitly surfaces integration availability (`connected` vs `unavailable` with reason) rather than fabricating metrics:
 
 1. **Overview & Activity**: Aggregated from PostgreSQL (`services`, `deployments`, `pipeline_runs`, `activity_events`) + live runtime/Docker/Kubernetes probes.
-2. **CI/CD Pipeline**: Persisted pipeline runs & stages in PostgreSQL + optional live GitHub Actions workflow sync (`Rev0nix/cloudops-platform`), plus an API endpoint to record/trigger real local verification runs.
+2. **CI/CD Pipeline**: Persisted pipeline runs & stages in PostgreSQL + optional live GitHub Actions workflow sync (`Rev0nix/nexops`), plus an API endpoint to record/trigger real local verification runs.
 3. **Docker**: Queries the Docker Engine API over `/var/run/docker.sock` (read-only mount in Compose when enabled) for real containers, image tags, and container health. Explicitly reports unavailable when not mounted (e.g., inside Kubernetes pods).
 4. **Kubernetes**: Uses `@kubernetes/client-node` (in-cluster ServiceAccount or opt-in kubeconfig) to inspect namespaces, pods, deployments, services, and restart counts. Explicitly reports unavailable outside Kubernetes.
 5. **Monitoring**: Self-instrumented `prom-client` metrics (`/metrics`) for CPU, memory, HTTP requests, error rates, and latency histograms, plus Prometheus HTTP API queries (`PROMETHEUS_URL`) when Prometheus is running.

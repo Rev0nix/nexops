@@ -69,7 +69,7 @@ export function Layout() {
             </div>
             <div>
               <span className="block text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-                CloudOps
+                NexOps
               </span>
               <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 DevOps Platform
@@ -144,7 +144,7 @@ export function Layout() {
 
             <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Breadcrumb">
               <span className="hidden font-semibold text-slate-700 dark:text-slate-200 sm:inline">
-                CloudOps
+                NexOps
               </span>
               <ChevronRight className="hidden h-4 w-4 text-slate-400 sm:inline" />
               <span className="truncate font-medium text-slate-900 dark:text-white">
