@@ -1,0 +1,217 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "../src/App.jsx";
+import { api } from "../src/api/endpoints.js";
+
+function mockStandardApi(overrides = {}) {
+  vi.spyOn(api, "getHealth").mockResolvedValue({
+    status: "ok",
+    version: "0.2.0",
+    environment: "test",
+    uptimeSeconds: 42
+  });
+  vi.spyOn(api, "getReady").mockResolvedValue({
+    status: "ready",
+    mode: "phase-2-api",
+    checks: {
+      api: { status: "up", connected: true },
+      database: { status: "not_configured", configured: false, phase: 3 }
+    }
+  });
+  vi.spyOn(api, "getOverview").mockResolvedValue({
+    storage: { status: "not_configured", configured: false, phase: 3 },
+    counts: {
+      services: null,
+      deployments: null,
+      pipelineRuns: null,
+      infraResources: null,
+      dockerContainersRunning: 2,
+      kubernetesPods: null
+    },
+    runtime: { uptimeSeconds: 42, httpRequestsTotal: 5, httpErrorRatePercent: 0 },
+    integrations: {
+      database: { name: "PostgreSQL", status: "not_configured", phase: 3, message: "Pending Phase 3" },
+      docker: { name: "Docker Engine", status: "connected", phase: 4, message: "Connected" },
+      kubernetes: { name: "Kubernetes", status: "not_connected", phase: 6, message: "Not connected" }
+    }
+  });
+  vi.spyOn(api, "getPipelines").mockResolvedValue({
+    storage: { status: "not_configured", phase: 3 },
+    githubActions: { status: "unavailable", connected: false, repo: "Rev0nix/cloudops-platform", reason: "Not published yet" },
+    items: []
+  });
+  vi.spyOn(api, "getDocker").mockResolvedValue({
+    status: "connected",
+    connected: true,
+    engine: { serverVersion: "29.10.1", operatingSystem: "Ubuntu 24.04", architecture: "x86_64" },
+    summary: { totalContainers: 1, runningContainers: 1, stoppedContainers: 0, totalImages: 1 },
+    containers: [
+      { id: "abc123def456", name: "sample-db", image: "postgres:16-alpine", state: "running", health: "healthy", status: "Up 2 hours (healthy)" }
+    ],
+    images: [{ id: "img123456789", tags: ["postgres:16-alpine"], sizeBytes: 250000000 }]
+  });
+  vi.spyOn(api, "getKubernetes").mockResolvedValue({
+    status: "not_connected",
+    connected: false,
+    namespace: "cloudops",
+    reason: "Cluster not connected",
+    summary: { nodes: 0, namespaces: 0, pods: 0, deployments: 0, services: 0 },
+    pods: []
+  });
+  vi.spyOn(api, "getMonitoring").mockResolvedValue({
+    status: "ok",
+    uptimeSeconds: 120,
+    prometheus: { status: "not_configured", connected: false, reason: "Scheduled for Phase 8" },
+    process: {
+      pid: 1001,
+      nodeVersion: "v26.12.1",
+      rssBytes: 64 * 1024 * 1024,
+      heapUsedBytes: 24 * 1024 * 1024,
+      heapTotalBytes: 32 * 1024 * 1024,
+      externalBytes: 2 * 1024 * 1024,
+      cpuUserMicros: 50000,
+      cpuSystemMicros: 12000
+    },
+    host: {
+      platform: "linux",
+      arch: "x64",
+      cpuCount: 8,
+      loadAvg1m: 0.45,
+      totalMemoryBytes: 16 * 1024 ** 3,
+      freeMemoryBytes: 8 * 1024 ** 3
+    },
+    http: {
+      totalRequests: 12,
+      totalErrors: 0,
+      errorRatePercent: 0,
+      avgLatencyMs: 3.4,
+      routeBreakdown: [{ route: "/api/v1/overview", requests: 12, errors: 0 }]
+    }
+  });
+  vi.spyOn(api, "getInfrastructure").mockResolvedValue({
+    environment: "development",
+    terraform: { status: "not_initialized", phase: 9, configFilesCount: 0, stateFilesCount: 0, message: "Scheduled for Phase 9" },
+    aws: { status: "not_configured", connected: false, region: null, credentialsPresent: false, message: "AWS unconfigured" },
+    argocd: { status: "not_configured", phase: 10, serverUrl: null },
+    resources: []
+  });
+  vi.spyOn(api, "getActivity").mockResolvedValue({
+    storage: { status: "not_configured", phase: 3 },
+    items: []
+  });
+  vi.spyOn(api, "getIntegrations").mockResolvedValue({
+    integrations: {
+      database: { name: "PostgreSQL", status: "not_configured", message: "Pending Phase 3" }
+    }
+  });
+
+  Object.entries(overrides).forEach(([fn, impl]) => {
+    vi.spyOn(api, fn).mockImplementation(impl);
+  });
+}
+
+describe("CloudOps Frontend Dashboard", () => {
+  it("renders Overview page and navigates across all dashboard routes", async () => {
+    mockStandardApi();
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Platform Overview")).toBeInTheDocument();
+    expect(screen.getByText("Integration Connection Matrix")).toBeInTheDocument();
+    expect(screen.getByText("API Connected")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "CI/CD Pipeline" }));
+    expect(await screen.findByText("No Pipeline Executions Found")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Docker" }));
+    expect(await screen.findByText("sample-db")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Kubernetes" }));
+    expect(await screen.findByText("Cluster Status: Not Connected")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Monitoring" }));
+    expect(await screen.findByText("Monitoring & Telemetry")).toBeInTheDocument();
+    expect(screen.getByText("Node.js Process Memory (MB)")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Infrastructure" }));
+    expect(await screen.findByText("No Cloud Resources Provisioned")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Activity" }));
+    expect(await screen.findByText("No Activity Events Recorded")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    expect(await screen.findByText("Platform Settings & Diagnostics")).toBeInTheDocument();
+  });
+
+  it("toggles between dark and light theme", async () => {
+    mockStandardApi();
+    const user = userEvent.setup();
+    document.documentElement.classList.add("dark");
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await screen.findByText("Platform Overview");
+    const themeButton = screen.getByRole("button", { name: /Switch to light theme/i });
+    await user.click(themeButton);
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: /Switch to dark theme/i }));
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
+
+  it("displays a loading state while API request is pending", async () => {
+    mockStandardApi({
+      getOverview: () => new Promise(() => {})
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading platform overview...");
+    expect(await screen.findByText("API Connected")).toBeInTheDocument();
+  });
+
+  it("displays an error state and retries when API request fails", async () => {
+    const overviewMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Connection refused"))
+      .mockResolvedValueOnce({
+        storage: { status: "not_configured", configured: false, phase: 3 },
+        counts: {},
+        runtime: { uptimeSeconds: 10, httpRequestsTotal: 1 },
+        integrations: {}
+      });
+
+    mockStandardApi({ getOverview: overviewMock });
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Connection refused");
+
+    await user.click(screen.getByRole("button", { name: /Retry/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Platform Overview")).toBeInTheDocument();
+    });
+    expect(overviewMock).toHaveBeenCalledTimes(2);
+  });
+});
