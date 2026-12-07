@@ -21,6 +21,7 @@ PINNED_IMAGES=(
   "quay.io/prometheus/node-exporter:v1.13.1-distroless"
   "quay.io/kiwigrid/k8s-sidecar:2.14.3"
   "ghcr.io/jkroepke/kube-webhook-certgen:1.11.2"
+  "docker.io/library/busybox:1.38.0"
 )
 
 command -v kubectl >/dev/null 2>&1 || { echo "Error: kubectl is not installed." >&2; exit 1; }
@@ -42,7 +43,7 @@ EOF
 if kubectl -n "${MONITORING_NAMESPACE}" get secret nexops-grafana-admin >/dev/null 2>&1; then
   echo "Using existing Secret 'nexops-grafana-admin' in namespace '${MONITORING_NAMESPACE}'."
 else
-  GRAFANA_ADMIN_PASS="${GRAFANA_ADMIN_PASSWORD:-$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)}"
+  GRAFANA_ADMIN_PASS="${GRAFANA_ADMIN_PASSWORD:-$(python3 -c 'import secrets, string; print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(24)))')}"
   echo "Creating Secret 'nexops-grafana-admin' in namespace '${MONITORING_NAMESPACE}' (credentials never committed to Git)..."
   kubectl -n "${MONITORING_NAMESPACE}" create secret generic nexops-grafana-admin \
     --from-literal="admin-user=admin" \

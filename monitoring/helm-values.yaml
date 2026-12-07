@@ -227,13 +227,20 @@ grafana:
     size: 512Mi
   defaultDashboardsEnabled: true
   defaultDashboardsTimezone: utc
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: grafana
+    initialDelaySeconds: 120
+    timeoutSeconds: 30
+    failureThreshold: 10
   resources:
     requests:
-      cpu: 50m
-      memory: 128Mi
+      cpu: 100m
+      memory: 192Mi
     limits:
-      cpu: 250m
-      memory: 256Mi
+      cpu: 1000m
+      memory: 512Mi
   sidecar:
     image:
       pullPolicy: IfNotPresent
