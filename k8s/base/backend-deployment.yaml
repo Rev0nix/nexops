@@ -81,6 +81,9 @@ spec:
             - name: http
               containerPort: 4000
               protocol: TCP
+            - name: metrics
+              containerPort: 9091
+              protocol: TCP
           envFrom:
             - configMapRef:
                 name: nexops-config

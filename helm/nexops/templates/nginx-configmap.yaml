@@ -54,9 +54,9 @@ data:
       }
 
       location = /metrics {
-        proxy_pass http://{{ include "nexops.fullname" . }}-backend:{{ .Values.backend.service.port }}/metrics;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        access_log off;
+        default_type application/json;
+        return 403 '{"error":{"code":"METRICS_INTERNAL_ONLY","message":"Metrics endpoint is restricted to internal Prometheus scraping."}}';
       }
 
       location /assets/ {

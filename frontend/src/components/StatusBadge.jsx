@@ -48,6 +48,9 @@ const STATUS_MAP = {
   failed: { label: "Failed", tone: "danger" },
   unhealthy: { label: "Unhealthy", tone: "danger" },
   error: { label: "Error", tone: "danger" },
+  down: { label: "Down", tone: "danger" },
+  firing: { label: "Firing", tone: "danger" },
+  critical: { label: "Critical", tone: "danger" },
   warning: { label: "Warning", tone: "warning" },
   info: { label: "Info", tone: "info" },
   none: { label: "No Probe", tone: "neutral" }

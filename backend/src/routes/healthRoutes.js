@@ -38,13 +38,23 @@ router.get("/ready", async (_req, res, next) => {
   }
 });
 
-router.get("/metrics", async (_req, res, next) => {
+router.get("/metrics", async (req, res, next) => {
   try {
+    const internalOnly =
+      req.app.get("metricsInternalOnly") ?? config.METRICS_INTERNAL_ONLY;
+    if (internalOnly) {
+      return res.status(403).json({
+        error: {
+          code: "METRICS_INTERNAL_ONLY",
+          message: "Metrics endpoint is restricted to internal Prometheus scraping."
+        }
+      });
+    }
     res.set("Content-Type", getMetricsRegistry().contentType);
     const metricsText = await getPrometheusText();
-    res.status(200).send(metricsText);
+    return res.status(200).send(metricsText);
   } catch (err) {
-    next(err);
+    return next(err);
   }
 });
 

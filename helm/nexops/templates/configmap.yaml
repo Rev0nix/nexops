@@ -19,5 +19,9 @@ data:
   KUBE_ENABLED: {{ .Values.config.kubeEnabled | quote }}
   KUBE_NAMESPACE: {{ .Release.Namespace | quote }}
   GITHUB_REPO: {{ .Values.config.githubRepo | quote }}
+  PROMETHEUS_URL: {{ .Values.config.prometheusUrl | quote }}
+  PROMETHEUS_TIMEOUT_MS: {{ .Values.config.prometheusTimeoutMs | quote }}
+  METRICS_PORT: {{ .Values.config.metricsPort | quote }}
+  METRICS_INTERNAL_ONLY: {{ .Values.config.metricsInternalOnly | quote }}
   ARGOCD_SERVER_URL: {{ .Values.config.argocdServerUrl | quote }}
   ARGOCD_INSECURE_TLS: {{ .Values.config.argocdInsecureTls | quote }}

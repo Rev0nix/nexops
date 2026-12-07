@@ -81,6 +81,9 @@ spec:
             - name: http
               containerPort: {{ .Values.backend.service.port }}
               protocol: TCP
+            - name: metrics
+              containerPort: {{ .Values.config.metricsPort }}
+              protocol: TCP
           envFrom:
             - configMapRef:
                 name: {{ include "nexops.fullname" . }}-config

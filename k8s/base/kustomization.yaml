@@ -15,6 +15,7 @@ resources:
   - migration-job.yaml
   - backend-deployment.yaml
   - backend-service.yaml
+  - backend-metrics-service.yaml
   - frontend-deployment.yaml
   - frontend-service.yaml
   - networkpolicy.yaml

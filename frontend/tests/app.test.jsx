@@ -153,6 +153,58 @@ function mockStandardApi(overrides = {}) {
       routeBreakdown: [{ route: "/api/v1/overview", requests: 12, errors: 0 }]
     }
   });
+  vi.spyOn(api, "getMonitoringStatus").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    url: null,
+    version: null,
+    targetsSummary: { total: 0, up: 0, down: 0, unknown: 0 },
+    alertsSummary: { total: 0, firing: 0, actionableFiring: 0, pending: 0 },
+    reason: "PROMETHEUS_URL is not configured."
+  });
+  vi.spyOn(api, "getMonitoringCluster").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    cluster: { cpuUtilizationPercent: null, memoryUtilizationPercent: null, memoryUsedBytes: null, memoryTotalBytes: null },
+    nodes: { total: 0, ready: 0, items: [] },
+    pods: { total: 0, ready: 0, running: 0, pending: 0, failed: 0, succeeded: 0, restartsTotal: 0 },
+    deployments: { total: 0, healthy: 0, unavailableReplicas: 0, items: [] },
+    alerts: { summary: { total: 0, firing: 0, actionableFiring: 0, pending: 0 }, items: [] }
+  });
+  vi.spyOn(api, "getMonitoringMetrics").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    window: "1h",
+    backend: {
+      requestRatePerSec: null,
+      errorRatePercent: null,
+      error5xxRatePerSec: null,
+      latencyP50Ms: null,
+      latencyP95Ms: null,
+      latencyP99Ms: null,
+      activeRequests: null,
+      rssBytes: null,
+      heapUsedBytes: null,
+      eventLoopLagP99Ms: null,
+      processCpuCores: null
+    },
+    routes: [],
+    series: []
+  });
+  vi.spyOn(api, "getMonitoringTargets").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    state: "active",
+    summary: { total: 0, up: 0, down: 0, unknown: 0 },
+    targets: []
+  });
+  vi.spyOn(api, "getMonitoringAlerts").mockResolvedValue({
+    status: "not_configured",
+    connected: false,
+    summary: { total: 0, firing: 0, actionableFiring: 0, pending: 0 },
+    alerts: [],
+    ruleGroups: []
+  });
   vi.spyOn(api, "getInfrastructure").mockResolvedValue({
     environment: "development",
     terraform: { status: "not_initialized", phase: 9, configFilesCount: 0, stateFilesCount: 0, message: "Scheduled for Phase 9" },
@@ -445,5 +497,123 @@ describe("NexOps Frontend Dashboard", () => {
     expect(await screen.findByText("Deployment/nexops-demo-web")).toBeInTheDocument();
     expect(screen.getByText("v3.6.4")).toBeInTheDocument();
     expect(screen.getAllByText("nexops-gitops-demo").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders connected Prometheus cluster metrics, scrape targets, and alerts on Monitoring page", async () => {
+    mockStandardApi({
+      getMonitoringStatus: async () => ({
+        status: "connected",
+        connected: true,
+        url: "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090",
+        version: "3.16.0",
+        targetsSummary: { total: 2, up: 2, down: 0, unknown: 0 },
+        alertsSummary: { total: 1, firing: 1, actionableFiring: 0, pending: 0 }
+      }),
+      getMonitoringCluster: async () => ({
+        status: "connected",
+        connected: true,
+        cluster: {
+          cpuUtilizationPercent: 22.4,
+          memoryUtilizationPercent: 48.5,
+          memoryUsedBytes: 7 * 1024 ** 3,
+          memoryTotalBytes: 14 * 1024 ** 3
+        },
+        nodes: {
+          total: 1,
+          ready: 1,
+          items: [
+            {
+              node: "nexops-local-control-plane",
+              ready: true,
+              cpuPercent: 22.4,
+              memoryPercent: 48.5,
+              load1m: 0.85
+            }
+          ]
+        },
+        pods: { total: 24, ready: 24, running: 23, pending: 0, failed: 0, succeeded: 1, restartsTotal: 0 },
+        deployments: {
+          total: 1,
+          healthy: 1,
+          unavailableReplicas: 0,
+          items: [{ namespace: "nexops", name: "nexops-backend", desired: 1, available: 1, unavailable: 0 }]
+        },
+        alerts: { summary: { total: 1, firing: 1, actionableFiring: 0, pending: 0 }, items: [] }
+      }),
+      getMonitoringMetrics: async () => ({
+        status: "connected",
+        connected: true,
+        window: "1h",
+        backend: {
+          requestRatePerSec: 1.25,
+          errorRatePercent: 0,
+          error5xxRatePerSec: 0,
+          latencyP50Ms: 3.2,
+          latencyP95Ms: 11.4,
+          latencyP99Ms: 19.8,
+          activeRequests: 1,
+          rssBytes: 72 * 1024 ** 2,
+          heapUsedBytes: 30 * 1024 ** 2,
+          eventLoopLagP99Ms: 1.5,
+          processCpuCores: 0.01
+        },
+        routes: [{ method: "GET", route: "/health", statusCode: "200", ratePerSec: 0.2 }],
+        series: [
+          {
+            timestamp: "2026-12-06T12:00:00.000Z",
+            ts: 1765022400,
+            requestRatePerSec: 1.25,
+            errorRatePercent: 0,
+            latencyP95Ms: 11.4
+          }
+        ]
+      }),
+      getMonitoringTargets: async () => ({
+        status: "connected",
+        connected: true,
+        state: "active",
+        summary: { total: 2, up: 2, down: 0, unknown: 0 },
+        targets: [
+          {
+            job: "nexops-backend-metrics",
+            instance: "10.244.0.15:9091",
+            namespace: "nexops",
+            health: "up",
+            lastScrapeDurationMs: 7.4
+          }
+        ]
+      }),
+      getMonitoringAlerts: async () => ({
+        status: "connected",
+        connected: true,
+        summary: { total: 1, firing: 1, actionableFiring: 0, pending: 0 },
+        alerts: [
+          {
+            name: "Watchdog",
+            state: "firing",
+            severity: "none",
+            namespace: "monitoring",
+            summary: "Dead man switch",
+            activeAt: "2026-12-06T10:00:00.000Z",
+            isWatchdog: true
+          }
+        ],
+        ruleGroups: [{ name: "nexops.backend.api", rulesCount: 2 }]
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/monitoring"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Prometheus v3.16.0")).toBeInTheDocument();
+    expect(screen.getAllByText("22.4%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("48.5%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("24/24 Pods")).toBeInTheDocument();
+    expect(screen.getByText("nexops-backend-metrics")).toBeInTheDocument();
+    expect(screen.getByText("nexops-local-control-plane")).toBeInTheDocument();
+    expect(screen.getAllByText("Watchdog").length).toBeGreaterThanOrEqual(1);
   });
 });
