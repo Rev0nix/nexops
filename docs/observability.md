@@ -147,7 +147,7 @@ Defined in [monitoring/manifests/prometheusrule-nexops.yaml](../monitoring/manif
 
 | Alert | Severity | Condition | `for` |
 | --- | --- | --- | --- |
-| `NexOpsKubernetesPodUnavailable` | `warning` | `kube_pod_status_ready{namespace=~"nexops\|monitoring\|nexops-gitops-demo",condition="true"} == 0` | `2m` |
+| `NexOpsKubernetesPodUnavailable` | `warning` | `kube_pod_status_ready{namespace=~"nexops\|monitoring\|nexops-gitops-demo",condition="true"} == 0` (excluding `phase="Succeeded"` Jobs) | `2m` |
 | `NexOpsDeploymentReplicasUnavailable` | `warning` | `kube_deployment_status_replicas_unavailable{namespace=~"nexops\|monitoring\|nexops-gitops-demo"} > 0` | `2m` |
 | `NexOpsContainerRestartSpike` | `warning` | `increase(kube_pod_container_status_restarts_total{...}[15m]) >= 3` | `1m` |
 | `NexOpsHighNodeCpuUtilization` | `warning` | Node CPU utilization > `85%` | `5m` |

@@ -185,9 +185,10 @@ function summarizeAlerts(alerts) {
   return alerts.reduce(
     (acc, alert) => {
       acc.total += 1;
+      const isMetaAlert = alert.isWatchdog || alert.name === "InfoInhibitor";
       if (alert.state === "firing") {
         acc.firing += 1;
-        if (!alert.isWatchdog) acc.actionableFiring += 1;
+        if (!isMetaAlert) acc.actionableFiring += 1;
       } else if (alert.state === "pending") {
         acc.pending += 1;
       }
@@ -618,14 +619,14 @@ export async function getMonitoringMetrics(query = {}, options = {}) {
       errSeriesRes,
       p95SeriesRes
     ] = await Promise.all([
-      runPromQuery(client.fetcher, "sum(rate(cloudops_http_requests_total[5m]))"),
+      runPromQuery(client.fetcher, "sum(rate(cloudops_http_requests_total[5m])) or vector(0)"),
       runPromQuery(
         client.fetcher,
-        "(sum(rate(cloudops_http_errors_total[5m])) / clamp_min(sum(rate(cloudops_http_requests_total[5m])), 0.001)) * 100"
+        "((sum(rate(cloudops_http_errors_total[5m])) or vector(0)) / clamp_min(sum(rate(cloudops_http_requests_total[5m])), 0.001)) * 100"
       ),
       runPromQuery(
         client.fetcher,
-        'sum(rate(cloudops_http_requests_total{status_code=~"5.."}[5m]))'
+        'sum(rate(cloudops_http_requests_total{status_code=~"5.."}[5m])) or vector(0)'
       ),
       runPromQuery(
         client.fetcher,
