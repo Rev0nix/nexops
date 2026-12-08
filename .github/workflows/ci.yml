@@ -51,6 +51,9 @@ jobs:
       - name: Lint backend
         run: npm run lint:backend
 
+      - name: Audit backend production dependencies (advisory)
+        run: npm --prefix backend audit --omit=dev --audit-level=high || echo "::warning::Backend production dependency audit reported advisories; review manually."
+
       - name: Run backend unit tests
         run: npm --prefix backend run test:unit
 
@@ -86,6 +89,9 @@ jobs:
       - name: Lint frontend
         run: npm run lint:frontend
 
+      - name: Audit frontend production dependencies (advisory)
+        run: npm --prefix frontend audit --omit=dev --audit-level=high || echo "::warning::Frontend production dependency audit reported advisories; review manually."
+
       - name: Run frontend unit tests
         run: npm run test:frontend
 
@@ -105,6 +111,17 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          format: table
+          hide-progress: true
+          cache: true
+
+      - name: Run Trivy Kubernetes, Helm, Dockerfile & Terraform config scan
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: config
+          scan-ref: .
           severity: CRITICAL,HIGH
           exit-code: "1"
           format: table
@@ -199,3 +216,15 @@ jobs:
         run: |
           terraform -chdir=terraform/environments/localstack init -backend=false
           terraform -chdir=terraform/environments/localstack validate
+
+  helm:
+    name: Helm Lint & Template Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lint and render NexOps Helm chart
+        run: |
+          helm lint ./helm/nexops
+          helm template nexops ./helm/nexops --namespace nexops > /dev/null

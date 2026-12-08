@@ -69,7 +69,7 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 | **Phase 8** | Monitoring & Observability | Pinned `kube-prometheus-stack` `94.5.0` in `monitoring` via Argo CD (`nexops-monitoring`), internal `/metrics` listener (`:9091`), `ServiceMonitor`, 7 `PrometheusRule` alerts, 5 provisioned Grafana dashboards, `/api/v1/monitoring/*` & live Monitoring UI | `prometheus`, `grafana`, `helm`, `argocd` (**Complete**) |
 | **Phase 9** | Terraform & Optional AWS | Modular Terraform (`networking`, `ecr`, `iam`, `compute`), isolated `dev` (offline-validated) & `localstack` environments, `23`-resource LocalStack Community `plan-summary.json` (excluding unsupported `ecr`), `docs/terraform-aws.md` cost breakdown, `/api/v1/infrastructure` & Infrastructure UI (**No real AWS apply**) | `terraform`, `localstack`, `trivy` (**Complete — LocalStack & Offline Validation**) |
 | **Phase 10** | Argo CD GitOps | Pinned Argo CD `v3.6.4` in `argocd`, `gitops/` `AppProject` + `Application` (`nexops-demo`), live sync/self-heal/rollback proof, backend `/api/v1/argocd/*`, frontend Argo CD dashboard | `kubectl`, Argo CD (**Complete**) |
-| **Phase 11** | Security, Testing & Docs | Local Trivy scans, `npm audit`, full `README.md` + `docs/*.md` guides, final end-to-end verification | `trivy`, `npm`, `vitest` |
+| **Phase 11** | Security, Testing & Docs | Local Trivy `fs`/`config`/`image` scans, backend & frontend `npm audit`, expanded backend & frontend test suites, CI Helm + Trivy `config` + advisory audit checks, updated `README.md` & `docs/*.md`, full end-to-end verification | `trivy`, `npm`, `vitest`, `helm`, `terraform` (**Complete**) |
 
 ---
 

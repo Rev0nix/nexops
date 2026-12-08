@@ -742,4 +742,72 @@ describe("NexOps Frontend Dashboard", () => {
     expect(screen.getByText("LocalStack Community ECR Limitation")).toBeInTheDocument();
     expect(screen.getAllByText("Not Provisioned").length).toBeGreaterThanOrEqual(1);
   });
+
+  it("renders Docker Engine unavailable banner cleanly without containers", async () => {
+    mockStandardApi({
+      getDocker: async () => ({
+        status: "unavailable",
+        connected: false,
+        reason: "Docker socket not found at /var/run/docker.sock.",
+        engine: null,
+        summary: {
+          totalContainers: 0,
+          runningContainers: 0,
+          stoppedContainers: 0,
+          totalImages: 0
+        },
+        containers: [],
+        images: []
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/docker"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Docker Engine Unavailable")).toBeInTheDocument();
+    expect(screen.getByText("No Containers Observed")).toBeInTheDocument();
+  });
+
+  it("renders persisted CI/CD pipeline runs and stages on Pipelines page", async () => {
+    mockStandardApi({
+      getPipelines: async () => ({
+        githubActions: {
+          status: "connected",
+          connected: true,
+          repo: "Rev0nix/nexops",
+          runs: []
+        },
+        storage: { status: "up", connected: true },
+        items: [
+          {
+            id: "run-1",
+            pipelineName: "nexops-ci",
+            branch: "main",
+            commitSha: "635722e",
+            status: "succeeded",
+            triggerType: "pull_request",
+            createdAt: "2026-12-08T05:00:00Z",
+            stages: [
+              { id: "st-1", stageName: "lint", stageOrder: 1, status: "succeeded", durationMs: 1200 },
+              { id: "st-2", stageName: "trivy", stageOrder: 2, status: "succeeded", durationMs: 4100 }
+            ]
+          }
+        ]
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/pipelines"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("nexops-ci")).toBeInTheDocument();
+    expect(screen.getByText("635722e")).toBeInTheDocument();
+    expect(screen.getByText("lint")).toBeInTheDocument();
+    expect(screen.getByText("trivy")).toBeInTheDocument();
+  });
 });

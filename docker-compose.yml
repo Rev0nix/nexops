@@ -80,7 +80,7 @@ services:
       KUBE_NAMESPACE: ${KUBE_NAMESPACE:-cloudops}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       ARGOCD_SERVER_URL: ${ARGOCD_SERVER_URL:-}
-      GITHUB_REPO: ${GITHUB_REPO:-Rev0nix/cloudops-platform}
+      GITHUB_REPO: ${GITHUB_REPO:-Rev0nix/nexops}
       AWS_REGION: ${AWS_REGION:-}
     ports:
       - "127.0.0.1:${PORT:-4000}:4000"
