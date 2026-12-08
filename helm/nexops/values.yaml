@@ -8,6 +8,10 @@ config:
   postgresDb: cloudops
   kubeEnabled: "true"
   githubRepo: "Rev0nix/nexops"
+  prometheusUrl: "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090"
+  prometheusTimeoutMs: "4000"
+  metricsPort: 9091
+  metricsInternalOnly: "true"
   argocdServerUrl: "https://argocd-server.argocd.svc.cluster.local"
   argocdInsecureTls: "true"
   argocdSecretName: "nexops-argocd-secret"

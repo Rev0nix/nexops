@@ -2,7 +2,7 @@
 
 NexOps is a production-oriented cloud and DevOps engineering platform featuring Docker, Kubernetes, CI/CD automation, infrastructure monitoring, and security scanning.
 
-> **Current Status:** Phase 10 complete (Argo CD `v3.6.4` GitOps integration with `gitops/` manifests, read-only `/api/v1/argocd/*` backend integration, and live Argo CD UI dashboard on `nexops-local`, building cleanly on merged Phases 5 & 6).
+> **Current Status:** Phase 8 & Phase 10 complete (Prometheus `v3.16.0` + Grafana `v13.3.2` + Alertmanager `v0.35.1` observability stack via pinned `kube-prometheus-stack` `94.5.0` managed by Argo CD, read-only `/api/v1/monitoring/*` backend integration, live Monitoring dashboard, and Argo CD `v3.6.4` GitOps on `nexops-local`).
 
 ## Repository Layout
 
@@ -193,6 +193,29 @@ kubectl -n argocd port-forward svc/argocd-server 8443:443
 
 # 4. Safe demo / Argo CD teardown (preserves nexops workloads and PostgreSQL PVC)
 ./scripts/argocd-cleanup.sh
+```
+
+---
+
+## Monitoring & Observability (Phase 8)
+
+See [docs/observability.md](docs/observability.md) for the full Prometheus, Grafana, Alertmanager, ServiceMonitor, alert rules, and security architecture.
+
+### Quick Start (Local `nexops-local` Cluster)
+
+```bash
+# 1. Deploy kube-prometheus-stack (v94.5.0) via Argo CD (creates monitoring namespace & runtime Grafana secret)
+./scripts/monitoring-install.sh
+
+# 2. Access Grafana and Prometheus safely over loopback port-forward (ClusterIP only)
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3001:80
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090
+
+# 3. Retrieve generated Grafana admin password (never committed to Git)
+kubectl -n monitoring get secret nexops-grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d && echo
+
+# 4. Safe monitoring teardown (preserves nexops workloads and PostgreSQL PVC)
+./scripts/monitoring-cleanup.sh
 ```
 
 ---

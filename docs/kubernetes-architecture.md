@@ -23,7 +23,7 @@ flowchart TB
   end
 ```
 
-See [docs/argocd-gitops.md](argocd-gitops.md) for the Phase 10 Argo CD installation, least-privilege `nexops-demo` GitOps sandbox (`nexops-gitops-demo`), and separation of ownership between Helm (`nexops`) and Argo CD.
+See [docs/argocd-gitops.md](argocd-gitops.md) for the Phase 10 Argo CD installation, least-privilege `nexops-demo` GitOps sandbox (`nexops-gitops-demo`), and separation of ownership between Helm (`nexops`) and Argo CD, and [docs/observability.md](observability.md) for the Phase 8 Prometheus, Grafana, and Alertmanager observability stack in namespace `monitoring`.
 
 ## Cluster Setup & Deployment Procedure
 

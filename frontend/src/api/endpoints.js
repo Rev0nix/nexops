@@ -99,6 +99,38 @@ export const api = {
       validate: (d) => isObject(d) && isObject(d.process) && isObject(d.http)
     });
   },
+  getMonitoringStatus(options) {
+    return requestJson(`${getApiBaseUrl()}/monitoring/status`, {
+      ...options,
+      validate: (d) => isObject(d) && typeof d.connected === "boolean"
+    });
+  },
+  getMonitoringTargets({ state = "active", ...options } = {}) {
+    const params = new URLSearchParams({ state });
+    return requestJson(`${getApiBaseUrl()}/monitoring/targets?${params.toString()}`, {
+      ...options,
+      validate: (d) => isObject(d) && Array.isArray(d.targets)
+    });
+  },
+  getMonitoringCluster(options) {
+    return requestJson(`${getApiBaseUrl()}/monitoring/cluster`, {
+      ...options,
+      validate: (d) => isObject(d) && isObject(d.cluster) && isObject(d.pods)
+    });
+  },
+  getMonitoringMetrics({ window = "1h", ...options } = {}) {
+    const params = new URLSearchParams({ window });
+    return requestJson(`${getApiBaseUrl()}/monitoring/metrics?${params.toString()}`, {
+      ...options,
+      validate: (d) => isObject(d) && isObject(d.backend) && Array.isArray(d.series)
+    });
+  },
+  getMonitoringAlerts(options) {
+    return requestJson(`${getApiBaseUrl()}/monitoring/alerts`, {
+      ...options,
+      validate: (d) => isObject(d) && Array.isArray(d.alerts)
+    });
+  },
   getInfrastructure(options) {
     return requestJson(`${getApiBaseUrl()}/infrastructure`, {
       ...options,

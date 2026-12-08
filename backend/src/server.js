@@ -1,4 +1,4 @@
-import { createApp } from "./app.js";
+import { createApp, createMetricsApp } from "./app.js";
 import { config } from "./config/env.js";
 import { closePool } from "./db/pool.js";
 import { logger } from "./services/logger.js";
@@ -11,11 +11,29 @@ const server = app.listen(config.PORT, () => {
       port: config.PORT,
       env: config.NODE_ENV,
       corsOrigins: config.corsOrigins,
-      databaseConfigured: Boolean(config.effectiveDatabaseUrl)
+      databaseConfigured: Boolean(config.effectiveDatabaseUrl),
+      metricsInternalOnly: config.METRICS_INTERNAL_ONLY
     },
     "NexOps backend server listening"
   );
 });
+
+let metricsServer = null;
+if (config.METRICS_PORT > 0 && config.METRICS_PORT !== config.PORT) {
+  metricsServer = createMetricsApp().listen(config.METRICS_PORT, () => {
+    logger.info(
+      { metricsPort: config.METRICS_PORT },
+      "NexOps internal Prometheus metrics listener started"
+    );
+  });
+}
+
+function closeHttpServer(srv) {
+  if (!srv) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    srv.close((err) => (err ? reject(err) : resolve()));
+  });
+}
 
 async function shutdown(signal) {
   logger.info({ signal }, "Received shutdown signal, closing HTTP server and DB pool");
@@ -27,9 +45,7 @@ async function shutdown(signal) {
   forceTimer.unref();
 
   try {
-    await new Promise((resolve, reject) => {
-      server.close((err) => (err ? reject(err) : resolve()));
-    });
+    await Promise.all([closeHttpServer(server), closeHttpServer(metricsServer)]);
     await closePool();
     logger.info("HTTP server and database pool closed cleanly");
     process.exit(0);

@@ -1,0 +1,107 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nexops-observability-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: nexops
+    app.kubernetes.io/component: alerting
+spec:
+  groups:
+    - name: nexops.kubernetes.workload
+      rules:
+        - alert: NexOpsKubernetesPodUnavailable
+          expr: |
+            (
+              kube_pod_status_ready{namespace=~"nexops|monitoring|nexops-gitops-demo",condition="true"} == 0
+            )
+            and on (namespace, pod) (
+              kube_pod_status_phase{namespace=~"nexops|monitoring|nexops-gitops-demo",phase!~"Succeeded"} == 1
+            )
+          for: 2m
+          labels:
+            severity: warning
+            service: kubernetes
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is not ready"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has not been Ready for more than 2 minutes."
+
+        - alert: NexOpsDeploymentReplicasUnavailable
+          expr: |
+            kube_deployment_status_replicas_unavailable{namespace=~"nexops|monitoring|nexops-gitops-demo"} > 0
+          for: 2m
+          labels:
+            severity: warning
+            service: kubernetes
+          annotations:
+            summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has unavailable replicas"
+            description: "Deployment {{ $labels.deployment }} in namespace {{ $labels.namespace }} reports {{ $value }} unavailable replica(s) for more than 2 minutes."
+
+        - alert: NexOpsContainerRestartSpike
+          expr: |
+            sum by (namespace, pod, container) (
+              increase(kube_pod_container_status_restarts_total{namespace=~"nexops|monitoring|nexops-gitops-demo"}[15m])
+            ) >= 3
+          for: 1m
+          labels:
+            severity: warning
+            service: kubernetes
+          annotations:
+            summary: "Container restart spike in {{ $labels.namespace }}/{{ $labels.pod }}"
+            description: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} restarted {{ printf \"%.0f\" $value }} times in the last 15 minutes."
+
+    - name: nexops.node.resources
+      rules:
+        - alert: NexOpsHighNodeCpuUtilization
+          expr: |
+            100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+          for: 5m
+          labels:
+            severity: warning
+            service: node
+          annotations:
+            summary: "High node CPU utilization on {{ $labels.instance }}"
+            description: "Node {{ $labels.instance }} CPU utilization has exceeded 85% (current: {{ printf \"%.1f\" $value }}%) for 5 minutes."
+
+        - alert: NexOpsHighNodeMemoryUtilization
+          expr: |
+            (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+          for: 5m
+          labels:
+            severity: warning
+            service: node
+          annotations:
+            summary: "High node memory utilization on {{ $labels.instance }}"
+            description: "Node {{ $labels.instance }} memory utilization has exceeded 85% (current: {{ printf \"%.1f\" $value }}%) for 5 minutes."
+
+    - name: nexops.backend.api
+      rules:
+        - alert: NexOpsBackendUnavailable
+          expr: |
+            absent(up{job="nexops-backend-metrics"} == 1)
+            or
+            up{job="nexops-backend-metrics"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            service: nexops-backend
+          annotations:
+            summary: "NexOps backend metrics target is unavailable"
+            description: "Prometheus cannot scrape nexops-backend-metrics in namespace nexops for more than 1 minute."
+
+        - alert: NexOpsBackendHigh5xxErrorRate
+          expr: |
+            (
+              sum(rate(cloudops_http_requests_total{status_code=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(cloudops_http_requests_total[5m])), 0.001)
+            ) * 100 > 5
+            and
+            sum(rate(cloudops_http_requests_total[5m])) > 0.05
+          for: 2m
+          labels:
+            severity: critical
+            service: nexops-backend
+          annotations:
+            summary: "NexOps backend HTTP 5xx error rate exceeds 5%"
+            description: "NexOps backend 5xx error ratio is {{ printf \"%.2f\" $value }}% over the last 5 minutes."

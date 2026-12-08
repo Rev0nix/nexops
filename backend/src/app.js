@@ -9,12 +9,16 @@ import { notFoundHandler } from "./middleware/notFound.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import apiV1Router from "./routes/apiV1Router.js";
 import healthRoutes from "./routes/healthRoutes.js";
+import { getMetricsRegistry, getPrometheusText } from "./services/metricsService.js";
 
-export function createApp() {
+export function createApp(options = {}) {
   const app = express();
 
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
+  if (typeof options.metricsInternalOnly === "boolean") {
+    app.set("metricsInternalOnly", options.metricsInternalOnly);
+  }
   app.use(helmet());
   app.use(
     cors({
@@ -58,4 +62,21 @@ export function createApp() {
   app.use(errorHandler);
 
   return app;
+}
+
+export function createMetricsApp() {
+  const metricsApp = express();
+  metricsApp.disable("x-powered-by");
+  metricsApp.get("/metrics", async (_req, res, next) => {
+    try {
+      res.set("Content-Type", getMetricsRegistry().contentType);
+      const metricsText = await getPrometheusText();
+      res.status(200).send(metricsText);
+    } catch (err) {
+      next(err);
+    }
+  });
+  metricsApp.use(notFoundHandler);
+  metricsApp.use(errorHandler);
+  return metricsApp;
 }

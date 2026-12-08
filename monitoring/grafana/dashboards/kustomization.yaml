@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+
+configMapGenerator:
+  - name: nexops-dashboard-k8s-cluster-overview
+    files:
+      - k8s-cluster-overview.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: nexops
+      annotations:
+        grafana_folder: NexOps
+
+  - name: nexops-dashboard-k8s-nodes
+    files:
+      - k8s-nodes.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: nexops
+      annotations:
+        grafana_folder: NexOps
+
+  - name: nexops-dashboard-k8s-pods-deployments
+    files:
+      - k8s-pods-deployments.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: nexops
+      annotations:
+        grafana_folder: NexOps
+
+  - name: nexops-dashboard-backend-api
+    files:
+      - nexops-backend-api.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: nexops
+      annotations:
+        grafana_folder: NexOps
+
+  - name: nexops-dashboard-prometheus-health
+    files:
+      - prometheus-health.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+        app.kubernetes.io/part-of: nexops
+      annotations:
+        grafana_folder: NexOps

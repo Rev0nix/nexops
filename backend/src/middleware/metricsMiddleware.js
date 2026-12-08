@@ -17,7 +17,9 @@ export function metricsMiddleware(req, res, next) {
     activeRequestsGauge.dec();
     const route = req.route?.path
       ? `${req.baseUrl || ""}${req.route.path}`
-      : req.path || "unknown";
+      : req.path === "/health" || req.path === "/ready"
+        ? req.path
+        : "unmatched";
     const labels = {
       method: req.method,
       route,
