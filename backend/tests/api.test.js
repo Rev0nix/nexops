@@ -95,11 +95,13 @@ describe("API v1 Routes (Unit Contract)", () => {
     expect(res.body.prometheus.status).toBe("not_configured");
   });
 
-  it("GET /api/v1/infrastructure reports Terraform/AWS unconfigured state and DB resources", async () => {
+  it("GET /api/v1/infrastructure reports Terraform modules, AWS guardrails, and DB resources", async () => {
     const res = await request(app).get("/api/v1/infrastructure");
     expect(res.status).toBe(200);
-    expect(res.body.terraform.status).toBe("not_initialized");
+    expect(res.body.terraform.status).toBe("configured");
+    expect(res.body.terraform.modules).toHaveLength(4);
     expect(res.body.aws.status).toBe("not_configured");
+    expect(res.body.aws.provisioningAllowed).toBe(false);
     expect(res.body.resources).toEqual([]);
   });
 

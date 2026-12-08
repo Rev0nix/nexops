@@ -52,7 +52,12 @@ const envSchema = z.object({
   ARGOCD_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(4000),
   GITHUB_REPO: z.string().optional().default("Rev0nix/nexops"),
   GITHUB_TOKEN: z.string().optional().default(""),
+  TERRAFORM_DIR: z.string().optional().default(""),
+  TERRAFORM_BIN: z.string().optional().default("terraform"),
+  LOCALSTACK_URL: z.string().optional().default(""),
+  LOCALSTACK_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(1500),
   AWS_REGION: z.string().optional().default(""),
+  AWS_STS_ENABLED: booleanFlag,
   APP_VERSION: z.string().default("0.3.0")
 });
 
