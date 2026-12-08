@@ -30,7 +30,7 @@ const createInfraSchema = z.object({
     .enum(["planned", "provisioning", "active", "degraded", "destroyed"])
     .default("planned"),
   region: z.string().trim().max(64).optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 
 router.get("/", validate(listInfraQuerySchema, "query"), async (req, res, next) => {
