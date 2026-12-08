@@ -2,7 +2,7 @@
 
 NexOps is a production-oriented cloud and DevOps engineering platform featuring Docker, Kubernetes, CI/CD automation, infrastructure monitoring, and security scanning.
 
-> **Current Status:** Phase 8 & Phase 10 complete (Prometheus `v3.16.0` + Grafana `v13.3.2` + Alertmanager `v0.35.1` observability stack via pinned `kube-prometheus-stack` `94.5.0` managed by Argo CD, read-only `/api/v1/monitoring/*` backend integration, live Monitoring dashboard, and Argo CD `v3.6.4` GitOps on `nexops-local`).
+> **Current Status:** Phase 9 complete (Modular Terraform `v1.17.3` with `networking`, `ecr`, `iam`, `compute`, isolated `localstack` planning via LocalStack Community `4.4.0`, offline-validated `dev` blueprint, `/api/v1/infrastructure` & Infrastructure UI, zero real AWS provisioning), alongside merged Phases 5, 6, 8, and 10.
 
 ## Repository Layout
 
@@ -16,8 +16,8 @@ nexops/
 ├── helm/nexops/         # Reusable Helm chart (Phase 6)
 ├── k8s/                 # Kubernetes manifests & kind-config.yaml (Phase 6)
 ├── monitoring/          # Prometheus & Grafana configuration (Phase 8)
-├── scripts/             # Database init, kind/Helm, and Argo CD automation scripts
-├── terraform/           # Optional AWS infrastructure modules (Phase 9)
+├── scripts/             # Database init, kind/Helm, Argo CD, monitoring, and LocalStack/Terraform scripts
+├── terraform/           # Modular Terraform (networking, ecr, iam, compute) + dev & localstack envs (Phase 9)
 └── docker-compose.yml   # Full-stack Compose setup (postgres, migrate, backend, frontend)
 ```
 
@@ -216,6 +216,30 @@ kubectl -n monitoring get secret nexops-grafana-admin -o jsonpath='{.data.admin-
 
 # 4. Safe monitoring teardown (preserves nexops workloads and PostgreSQL PVC)
 ./scripts/monitoring-cleanup.sh
+```
+
+---
+
+## Terraform & LocalStack Infrastructure (Phase 9)
+
+See [docs/terraform-aws.md](docs/terraform-aws.md) for modular Terraform architecture, LocalStack Community limitations (`ecr` unsupported), state/secret guardrails, and indicative AWS cost estimates (no AWS resources are provisioned).
+
+### Quick Start (LocalStack Community Plan-Only)
+
+```bash
+# 1. Start isolated LocalStack Community container (127.0.0.1:4566 only)
+./scripts/localstack-start.sh
+
+# 2. Run Terraform init + plan against LocalStack and write sanitized plan-summary.json
+./scripts/terraform-localstack-plan.sh
+
+# 3. Validate formatting and offline dev + localstack modules
+terraform fmt -check -recursive terraform/
+terraform -chdir=terraform/environments/dev init -backend=false && terraform -chdir=terraform/environments/dev validate
+terraform -chdir=terraform/environments/localstack init -backend=false && terraform -chdir=terraform/environments/localstack validate
+
+# 4. Stop dedicated LocalStack container safely (never touches other containers)
+./scripts/localstack-stop.sh
 ```
 
 ---

@@ -7,16 +7,16 @@ import { getKubernetesOverview } from "./kubernetesService.js";
 import { checkPrometheusStatus } from "./monitoringService.js";
 
 export async function getAllIntegrationsStatus() {
-  const [database, docker, kubernetes, prometheus, github, argocd] = await Promise.all([
-    getDatabaseStatus(),
-    getDockerOverview(),
-    getKubernetesOverview(),
-    checkPrometheusStatus(),
-    fetchGitHubPipelineRuns(),
-    getArgoCdStatus()
-  ]);
-
-  const infrastructure = getInfrastructureStatus();
+  const [database, docker, kubernetes, prometheus, github, argocd, infrastructure] =
+    await Promise.all([
+      getDatabaseStatus(),
+      getDockerOverview(),
+      getKubernetesOverview(),
+      checkPrometheusStatus(),
+      fetchGitHubPipelineRuns(),
+      getArgoCdStatus(),
+      getInfrastructureStatus()
+    ]);
 
   return {
     timestamp: new Date().toISOString(),

@@ -207,8 +207,27 @@ function mockStandardApi(overrides = {}) {
   });
   vi.spyOn(api, "getInfrastructure").mockResolvedValue({
     environment: "development",
-    terraform: { status: "not_initialized", phase: 9, configFilesCount: 0, stateFilesCount: 0, message: "Scheduled for Phase 9" },
-    aws: { status: "not_configured", connected: false, region: null, credentialsPresent: false, message: "AWS unconfigured" },
+    terraform: {
+      status: "not_initialized",
+      phase: 9,
+      cliAvailable: false,
+      version: null,
+      configFilesCount: 0,
+      stateFilesCount: 0,
+      modules: [],
+      planSummary: { status: "not_generated", resources: [] },
+      message: "Scheduled for Phase 9"
+    },
+    localstack: { status: "not_configured", connected: false, services: {}, ecrSupported: false },
+    aws: {
+      status: "not_configured",
+      connected: false,
+      provisioningAllowed: false,
+      stsCheckEnabled: false,
+      region: null,
+      credentialsPresent: false,
+      message: "AWS unconfigured"
+    },
     argocd: { status: "not_configured", phase: 10, serverUrl: null },
     resources: []
   });
@@ -615,5 +634,112 @@ describe("NexOps Frontend Dashboard", () => {
     expect(screen.getByText("nexops-backend-metrics")).toBeInTheDocument();
     expect(screen.getByText("nexops-local-control-plane")).toBeInTheDocument();
     expect(screen.getAllByText("Watchdog").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders Terraform modules, LocalStack status, sanitized plan summary, and AWS guardrails on Infrastructure page", async () => {
+    mockStandardApi({
+      getInfrastructure: async () => ({
+        environment: "development",
+        terraform: {
+          status: "configured",
+          phase: 9,
+          cliAvailable: true,
+          version: "1.17.3",
+          configFilesCount: 24,
+          stateFilesCount: 0,
+          modules: [
+            {
+              name: "networking",
+              present: true,
+              status: "available",
+              tfFilesCount: 3,
+              localstackSupported: true,
+              note: "Supported for LocalStack Community planning."
+            },
+            {
+              name: "ecr",
+              present: true,
+              status: "available",
+              tfFilesCount: 3,
+              localstackSupported: false,
+              note: "Validated offline in dev only; ECR is unsupported in LocalStack Community."
+            },
+            {
+              name: "iam",
+              present: true,
+              status: "available",
+              tfFilesCount: 3,
+              localstackSupported: true,
+              note: "Supported for LocalStack Community planning."
+            },
+            {
+              name: "compute",
+              present: true,
+              status: "available",
+              tfFilesCount: 3,
+              localstackSupported: true,
+              note: "Supported for LocalStack Community planning."
+            }
+          ],
+          planSummary: {
+            status: "available",
+            environment: "localstack",
+            target: "LocalStack Community",
+            generatedAt: "2026-12-08T05:18:41Z",
+            terraformVersion: "1.17.3",
+            skippedModules: ["ecr"],
+            counts: { add: 23, change: 0, destroy: 0, total: 23 },
+            resources: [
+              {
+                address: "module.networking.aws_vpc.main",
+                module: "networking",
+                type: "aws_vpc",
+                name: "main",
+                actions: ["create"]
+              }
+            ]
+          }
+        },
+        localstack: {
+          status: "available",
+          connected: true,
+          version: "4.4.0",
+          services: { ec2: "available", iam: "available", sts: "available" },
+          ecrSupported: false
+        },
+        aws: {
+          status: "not_configured",
+          connected: false,
+          provisioningAllowed: false,
+          stsCheckEnabled: false,
+          region: null
+        },
+        resources: [
+          {
+            id: "infra-1",
+            resourceName: "nexops-ls-vpc",
+            resourceType: "aws_vpc",
+            provider: "terraform",
+            environment: "development",
+            region: "us-east-1",
+            status: "planned"
+          }
+        ]
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/infrastructure"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Terraform v1.17.3")).toBeInTheDocument();
+    expect(screen.getByText("v4.4.0")).toBeInTheDocument();
+    expect(screen.getByText("+23")).toBeInTheDocument();
+    expect(screen.getByText("module.networking.aws_vpc.main")).toBeInTheDocument();
+    expect(screen.getByText("nexops-ls-vpc")).toBeInTheDocument();
+    expect(screen.getByText("LocalStack Community ECR Limitation")).toBeInTheDocument();
+    expect(screen.getAllByText("Not Provisioned").length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -42,6 +42,7 @@ Thumbs.db
 !*.tfvars.example
 crash.log
 tfplan
+terraform/environments/**/plan-summary.json
 
 # Helm & Kubernetes temporary artifacts
 helm/**/charts/*.tgz

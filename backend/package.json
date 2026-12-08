@@ -8,7 +8,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "vitest run",
-    "test:unit": "vitest run tests/health.test.js tests/api.test.js tests/validation-and-errors.test.js tests/kubernetes.test.js tests/argocd.test.js tests/monitoring.test.js",
+    "test:unit": "vitest run tests/health.test.js tests/api.test.js tests/validation-and-errors.test.js tests/kubernetes.test.js tests/argocd.test.js tests/monitoring.test.js tests/infrastructure.test.js",
     "test:integration": "vitest run tests/db.integration.test.js",
     "lint": "eslint src tests",
     "db:migrate": "node src/db/cli.js migrate",
