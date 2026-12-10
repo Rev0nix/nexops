@@ -55,15 +55,16 @@ curl -sS --noproxy '*' http://127.0.0.1:30080/api/v1/integrations
 
 ---
 
-## Minute 2:00 – 3:00 — GitHub Actions & Kubernetes Inspection
+## Minute 2:00 – 3:00 — GitHub Actions, Kubernetes & Terraform Visibility
 
 1. Navigate to **CI/CD Pipeline** (`/pipelines`) or inspect live workflow telemetry:
    ```bash
    curl -sS --noproxy '*' http://127.0.0.1:30080/api/v1/pipelines | head -c 600 && echo
    ```
-   Point out live `Rev0nix/nexops` GitHub Actions integration and [.github/workflows/ci.yml](../.github/workflows/ci.yml) (`backend`, `frontend`, `security-fs` Trivy scans, `docker` image Trivy scans, `terraform`, `helm`).
+   Point out live `Rev0nix/nexops` workflow runs rendered from the GitHub Actions REST API (workflow name, branch, commit SHA, status, conclusion, and validated `github.com` links), clearly separated from persisted PostgreSQL `pipeline_runs`, alongside [.github/workflows/ci.yml](../.github/workflows/ci.yml) (`backend`, `frontend`, `security-fs` Trivy scans, `docker` image Trivy scans, `terraform`, `helm`).
 2. Navigate to **Kubernetes** (`/kubernetes`) or inspect `/api/v1/kubernetes`:
-   - Highlight `K8s v1.37.0`, `ns: nexops` (`PodSecurity: restricted`), `nexops-backend`, `nexops-frontend`, `nexops-postgres`, and completed migration job `nexops-migrate-r6`.
+   - Highlight `K8s v1.37.0`, `ns: nexops` (`PodSecurity: restricted`), `nexops-backend`, `nexops-frontend`, `nexops-postgres`, and completed migration job `nexops-migrate-r7`.
+3. Navigate to **Infrastructure** (`/infrastructure`) to show `4/4` packaged Terraform modules (`22 .tf files`), the sanitized `+23` LocalStack plan summary (`ecr` skipped), `LocalStack: Unconfigured` in-cluster, and `AWS: Not Provisioned` guardrails.
 
 ---
 
@@ -79,7 +80,7 @@ kubectl -n monitoring get pods
 1. Navigate to **Argo CD** (`/argocd`):
    - Show `nexops-demo` (`Synced`, `Healthy`, `prune: on`, `self-heal: on`, targeting `nexops-gitops-demo`) and `nexops-monitoring` (`Synced`, `Healthy`, targeting `monitoring`), with clear separation from Helm-owned `nexops`.
 2. Navigate to **Monitoring** (`/monitoring`):
-   - Show live cluster CPU/memory utilization, pod/deployment health (`15/15`), `15/15` healthy Prometheus scrape targets (including `nexops-backend-metrics:9091`), HTTP request rate, P50/P95/P99 latency, and active `PrometheusRule` alerts.
+   - Show live cluster CPU/memory utilization, pod/deployment health, healthy Prometheus scrape targets (including `nexops-backend-metrics:9091`), HTTP request rate, P50/P95/P99 latency, and active `PrometheusRule` alerts.
 3. *(Optional)* Open **Grafana** over loopback `port-forward`:
    ```bash
    kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3001:80

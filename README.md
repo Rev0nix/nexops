@@ -14,7 +14,7 @@
 
 NexOps is a local-first DevOps engineering and infrastructure visibility platform integrating **Docker Compose**, **Kubernetes (`kind` + Helm/Kustomize)**, **GitHub Actions CI + Trivy**, **Argo CD GitOps**, **Prometheus & Grafana observability**, and **modular Terraform + LocalStack simulation** around a **PostgreSQL 16** control plane and **React 19** SRE dashboard.
 
-> **Current Status:** Phases 1–12 complete (`main`). The platform runs locally on Docker Compose and a `kind` cluster (`nexops-local`) with enforced `NetworkPolicy`, `PodSecurity: restricted`, Argo CD GitOps (`nexops-demo` and `nexops-monitoring`), Prometheus/Grafana monitoring, and offline/LocalStack Terraform validation. Zero real AWS resources are provisioned.
+> **Current Status:** Phases 1–13B complete (`main`, Helm revision 7 / `v0.6.0`). The platform runs locally on Docker Compose (`127.0.0.1:3000`) and a `kind` cluster (`nexops-local`, `127.0.0.1:30080`) with enforced `NetworkPolicy`, `PodSecurity: restricted`, Argo CD GitOps (`nexops-demo` and `nexops-monitoring`), Prometheus/Grafana monitoring, live GitHub Actions workflow runs, and packaged read-only Terraform/LocalStack plan visibility. Zero real AWS resources are provisioned.
 
 ---
 
@@ -35,7 +35,7 @@ See [docs/application-architecture.md](docs/application-architecture.md) for the
 
 ```mermaid
 flowchart TB
-  User["Local Operator / Browser<br/>http://127.0.0.1:30080 (kind) · http://localhost:3000 (Compose)"]
+  User["Local Operator / Browser<br/>http://127.0.0.1:30080 (kind) · http://127.0.0.1:3000 (Compose)"]
   User --> FE["Frontend Dashboard (React 19 + Vite + Tailwind)<br/>Nginx Unprivileged (:8080) · /api/*, /health, /ready Proxy"]
   FE -->|"Internal REST (:4000)<br/>NetworkPolicy-Restricted"| BE["Backend REST API (Node.js 22 + Express 4)<br/>ClusterIP :4000 (API) · ClusterIP :9091 (Internal /metrics)"]
 
@@ -84,15 +84,23 @@ flowchart TB
 
 ## Dashboard Screenshots
 
-Live captures from the running `nexops-local` `kind` deployment (dark theme, `1440×900`). See [docs/images/README.md](docs/images/README.md) for the complete 7-screenshot checklist and manual capture instructions for Grafana and host-mode Terraform/LocalStack views.
+Live browser captures from the running `nexops-local` `kind` deployment (`v0.6.0`, Helm revision 7, dark theme, `1440×900`) and Grafana `port-forward`. See [docs/images/README.md](docs/images/README.md) for the complete screenshot inventory.
 
-| Platform Overview (`/` — Live Integrations) | Kubernetes Cluster (`/kubernetes` — `kind` `v1.37.0`) |
+| Platform Overview (`/` — Live Integrations) | CI/CD Pipelines (`/pipelines` — Live GitHub Actions Runs) |
 | :---: | :---: |
-| ![NexOps Platform Overview](docs/images/01-overview-dashboard.png) | ![NexOps Kubernetes Cluster](docs/images/03-kubernetes-cluster.png) |
+| ![NexOps Platform Overview](docs/images/01-overview-dashboard.png) | ![NexOps CI/CD Pipelines](docs/images/02-pipelines-github-actions.png) |
 
-| Argo CD GitOps (`/argocd` — `v3.6.4`) | Monitoring & Telemetry (`/monitoring` — Prometheus `v3.16.0`) |
+| Kubernetes Cluster (`/kubernetes` — `kind` `v1.37.0`) | Argo CD GitOps (`/argocd` — `v3.6.4`) |
 | :---: | :---: |
-| ![NexOps Argo CD GitOps](docs/images/04-argocd-gitops.png) | ![NexOps Monitoring and Telemetry](docs/images/05-monitoring-metrics.png) |
+| ![NexOps Kubernetes Cluster](docs/images/03-kubernetes-cluster.png) | ![NexOps Argo CD GitOps](docs/images/04-argocd-gitops.png) |
+
+| Monitoring & Telemetry (`/monitoring` — Prometheus `v3.16.0`) | Infrastructure & Terraform (`/infrastructure` — Plan Summary) |
+| :---: | :---: |
+| ![NexOps Monitoring and Telemetry](docs/images/05-monitoring-metrics.png) | ![NexOps Infrastructure and Terraform](docs/images/07-infrastructure-terraform-localstack.png) |
+
+| Provisioned Grafana Dashboard (`NexOps — Backend API Monitoring`) |
+| :---: |
+| ![NexOps Grafana Dashboard](docs/images/06-grafana-dashboard.png) |
 
 ---
 
@@ -144,7 +152,7 @@ Startup sequence:
 1. `cloudops-postgres` (`postgres:16-alpine`) passes `pg_isready`.
 2. `cloudops-migrate` runs SQL migrations and exits `0`.
 3. `cloudops-backend` (`node:22-alpine`, UID `1000`) passes `/health`.
-4. `cloudops-frontend` (`nginxinc/nginx-unprivileged:1.29-alpine`, UID `101`) serves `http://localhost:3000` and passes `/nginx-health`.
+4. `cloudops-frontend` (`nginxinc/nginx-unprivileged:1.29-alpine`, UID `101`) binds `127.0.0.1:3000` by default (`FRONTEND_BIND_ADDRESS:-127.0.0.1`), serves `http://127.0.0.1:3000`, and passes `/nginx-health`.
 
 ### Stop Safely & Backup/Restore
 ```bash
@@ -347,6 +355,15 @@ See [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/ci-cd-architectu
 - **Cluster-internal Argo CD TLS & Alertmanager:** `ARGOCD_INSECURE_TLS=true` is enabled for self-signed `kind` Argo CD certificates (production should mount a cluster CA bundle), and Alertmanager uses a `local-null` receiver with no external notification webhooks.
 
 See [docs/implementation-plan.md](docs/implementation-plan.md) for the complete phased roadmap and verification history.
+
+---
+
+## Documentation & Contributing
+
+- [Application Architecture & ER Schema](docs/application-architecture.md) — Full-stack services, REST routes, PostgreSQL migrations, and platform layers
+- [Architecture Decisions & Trade-offs](docs/architecture-decisions.md) — Rationale behind Compose vs. `kind`, `ClusterIP` + `NetworkPolicy`, Helm/Argo CD ownership, metrics isolation, and read-only Terraform/AWS guardrails
+- [Five-Minute Live Demo Guide](docs/demo-guide.md) — Step-by-step read-only cluster and dashboard walkthrough
+- [Contributing Guide](CONTRIBUTING.md) — Local setup, validation checks, Trivy scans, branching/commit conventions, and PR checklist
 
 ---
 
