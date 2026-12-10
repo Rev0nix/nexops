@@ -15,7 +15,7 @@ Specialized deep-dive references:
 
 ```mermaid
 flowchart TB
-  Browser["Operator Browser / curl<br/>http://127.0.0.1:30080 (kind) · http://localhost:3000 (Compose)"]
+  Browser["Operator Browser / curl<br/>http://127.0.0.1:30080 (kind) · http://127.0.0.1:3000 (Compose)"]
   Browser --> Nginx["Frontend Container (Nginx Unprivileged :8080)<br/>React 19 SPA + /api/*, /health, /ready Reverse Proxy<br/>/metrics -> 403 METRICS_INTERNAL_ONLY"]
 
   Nginx -->|"HTTP :4000 (ClusterIP / Compose net)"| API["Express 4 REST API (Node.js 22, UID 1000)<br/>Helmet · CORS · Rate Limit · Zod · Pino"]
@@ -36,12 +36,12 @@ Built with **React 19**, **Vite 7**, **Tailwind CSS 3**, **React Router 7**, **R
 
 - **Entry & Routing (`frontend/src/App.jsx`):** Uses `<ThemeProvider>` (midnight dark-first theme + light toggle) and `<ApiStatusProvider>` (polls `/health`, `/ready`, and shared refresh state) wrapped around 9 dashboard routes inside `Layout.jsx`:
   - `/` (`OverviewPage.jsx`) — Live PostgreSQL counts, runtime stats, integration matrix, and forms to register services or record deployments.
-  - `/pipelines` (`PipelinesPage.jsx`) — Persisted CI/CD pipeline runs/stages and live GitHub Actions integration status (`Rev0nix/nexops`), plus manual run recording.
+  - `/pipelines` (`PipelinesPage.jsx`, `frontend/src/utils/githubWorkflowUrl.js`) — Live GitHub Actions workflow runs (`Rev0nix/nexops`) with strict URL validation (`https://github.com/<owner>/<repo>/actions/runs/<id>`), separated from persisted PostgreSQL CI/CD `pipeline_runs`/stages and manual run recording.
   - `/docker` (`DockerPage.jsx`) — Docker Engine containers and images when `/var/run/docker.sock` is accessible; displays explicit `Unavailable` banner in Compose/Kubernetes.
   - `/kubernetes` (`KubernetesPage.jsx`) — Live cluster nodes, namespaces, deployments, pods, and services via `@kubernetes/client-node` / Kubernetes REST API.
   - `/argocd` (`ArgoCdPage.jsx`) — Live Argo CD `Application` sync/health summary, managed resources, and sync history.
   - `/monitoring` (`MonitoringPage.jsx`) — Cluster CPU/memory utilization, HTTP request rate, P50/P95/P99 latency charts, Prometheus scrape targets, and alert rules.
-  - `/infrastructure` (`InfrastructurePage.jsx`) — Modular Terraform status, LocalStack Community `plan-summary.json` viewer, AWS safety guardrails, and tracked infrastructure inventory.
+  - `/infrastructure` (`InfrastructurePage.jsx`) — Read-only inspection of packaged `/app/terraform` definitions (plus `./terraform:ro` in Compose), LocalStack Community `plan-summary.json` viewer, AWS safety guardrails, and tracked infrastructure inventory.
   - `/activity` (`ActivityPage.jsx`) — Filterable PostgreSQL audit feed across `service`, `deployment`, `pipeline`, `infrastructure`, and `system` categories.
   - `/settings` (`SettingsPage.jsx`) — API connection diagnostics, readiness mode, theme toggle, and full integration status list.
 - **API Client (`frontend/src/api/client.js`, `endpoints.js`, `useApiResource.js`):** Uses `VITE_API_BASE_URL` (default `http://localhost:4000/api/v1` in local dev, `/api/v1` in Docker/Kubernetes Nginx builds) with `AbortController` timeouts (`8000ms`), typed `ApiError`, and clean loading/error/empty states (`StatePanel.jsx`).
@@ -195,8 +195,8 @@ erDiagram
 
 ## 5. Platform Layers Summary
 
-- **Docker Compose (`docker-compose.yml`):** Runs `postgres:16-alpine` (`cloudops-postgres`), one-shot `migrate` (`cloudops-migrate`), `backend` (`cloudops-backend`, `127.0.0.1:4000`), and `frontend` (`cloudops-frontend`, `:3000->8080`) on isolated bridge network `cloudops_internal` with named volume `cloudops_postgres_data`, `cap_drop: ALL`, `no-new-privileges`, `read_only: true`, and resource caps.
-- **Kubernetes & Helm (`helm/nexops/`, `k8s/`):** Deploys to `nexops` namespace (`PodSecurity: restricted`) in `kind` cluster `nexops-local`. `nexops-backend` is internal `ClusterIP :4000` (plus `nexops-backend-metrics` `:9091`), `nexops-frontend` exposes `NodePort 30080`, `nexops-postgres` uses `1Gi` RWO PVC (`strategy: Recreate`), and `kindnetd` enforces `NetworkPolicy` via `nftables` (see [kubernetes-architecture.md](kubernetes-architecture.md)).
+- **Docker Compose (`docker-compose.yml`):** Builds `backend` from the repository-root context (with `.dockerignore` excluding `.git`, `.env`, `.tfstate`, `.tfvars`, and unrelated directories), runs `postgres:16-alpine` (`cloudops-postgres`), one-shot `migrate` (`cloudops-migrate`), `backend` (`cloudops-backend`, `127.0.0.1:4000`, mounting `./terraform:/app/terraform:ro`), and `frontend` (`cloudops-frontend`, `${FRONTEND_BIND_ADDRESS:-127.0.0.1}:3000->8080`) on isolated bridge network `cloudops_internal` with named volume `cloudops_postgres_data`, `cap_drop: ALL`, `no-new-privileges`, `read_only: true`, and resource caps.
+- **Kubernetes & Helm (`helm/nexops/`, `k8s/`):** Deploys to `nexops` namespace (`PodSecurity: restricted`) in `kind` cluster `nexops-local`. `nexops-backend` (`TERRAFORM_DIR=/app/terraform`, packaging non-sensitive `.tf` files and optional `plan-summary.json`) is internal `ClusterIP :4000` (plus `nexops-backend-metrics` `:9091`), `nexops-frontend` exposes `NodePort 30080`, `nexops-postgres` uses `1Gi` RWO PVC (`strategy: Recreate`), and `kindnetd` enforces `NetworkPolicy` via `nftables` (see [kubernetes-architecture.md](kubernetes-architecture.md)).
 - **CI/CD & Trivy (`.github/workflows/ci.yml`):** Runs 6 jobs (`backend`, `frontend`, `security-fs`, `docker`, `terraform`, `helm`) with SHA-pinned actions, ephemeral PostgreSQL integration tests, `npm audit`, `trivy fs`, `trivy config`, `trivy image`, `terraform fmt`/`validate`, and `helm lint`/`template` (see [ci-cd-architecture.md](ci-cd-architecture.md)).
 - **Argo CD GitOps (`gitops/`):** Argo CD `v3.6.4` manages `nexops-demo` (`nexops-gitops-demo`, `prune: true`, `selfHeal: true`) and `nexops-monitoring` (`monitoring`), cleanly separated from Helm-managed `nexops` (see [argocd-gitops.md](argocd-gitops.md)).
 - **Prometheus, Grafana & Alertmanager (`monitoring/`):** `kube-prometheus-stack` `94.5.0` scrapes `nexops-backend-metrics:9091`, provisions 5 Grafana dashboards and 7 `PrometheusRule` alerts, and routes alerts to `local-null` (see [observability.md](observability.md)).

@@ -84,8 +84,13 @@ export AWS_DEFAULT_REGION=us-east-1
 ## State-File & Secret-Handling Rules
 
 - `.gitignore` excludes `.terraform/`, `.terraform.lock.hcl`, `*.tfstate`, `*.tfstate.*`, `*.tfvars` (allowing only `*.tfvars.example`), `tfplan`, `crash.log`, and `terraform/environments/**/plan-summary.json`.
-- **Never run `terraform apply`, `terraform destroy`, or `terraform import`** in Phase 9.
-- **Backend API & UI boundary:** `backend/src/services/infrastructureService.js` never reads `.tfstate` or `.tfvars` files, rejects any `plan-summary.json` containing sensitive keys (`outputs`, `prior_state`, `credential`, `secret`, `token`, etc.), keeps `AWS_STS_ENABLED=false` by default, and marks AWS provisioning disabled.
+- **Container Runtime Visibility (`backend/Dockerfile` & Compose):**
+  - `backend/Dockerfile` builds from the repository-root context with `.dockerignore` excluding `.git`, `.env`, `.env.*`, `**/.terraform`, `**/*.tfstate*`, `**/*.tfvars`, and key material.
+  - Only non-sensitive `terraform/modules/`, `terraform/environments/dev/*.tf`, and `terraform/environments/localstack/*.tf` (plus optional `terraform/environments/localstack/plan-summary.jso[n]`) are packaged into `/app/terraform` (`TERRAFORM_DIR=/app/terraform`).
+  - `docker-compose.yml` additionally mounts `./terraform:/app/terraform:ro` so host-generated `plan-summary.json` updates remain visible without rebuilding images.
+  - The `terraform` CLI binary is intentionally omitted from the backend container image (`cliAvailable: false`); missing `plan-summary.json` files truthfully report `not_generated`, `localstack` stays `not_configured` in-cluster unless `LOCALSTACK_URL` is configured, and runtime visibility never implies `terraform apply` or provisioned AWS resources.
+- **Never run `terraform apply`, `terraform destroy`, or `terraform import`** in Phase 9+.
+- **Backend API & UI boundary:** `backend/src/services/infrastructureService.js` enforces path containment, rejects symlinks, dotfiles/dotdirs, and null bytes, never reads `.tfstate` or `.tfvars` files, rejects any `plan-summary.json` containing sensitive keys (`outputs`, `prior_state`, `credential`, `secret`, `token`, etc.), keeps `AWS_STS_ENABLED=false` by default, and marks AWS provisioning disabled.
 
 ---
 

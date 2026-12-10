@@ -51,7 +51,7 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 3. **Docker**: Queries the Docker Engine API over `/var/run/docker.sock` (read-only mount in Compose when enabled) for real containers, image tags, and container health. Explicitly reports unavailable when not mounted (e.g., inside Kubernetes pods).
 4. **Kubernetes**: Uses `@kubernetes/client-node` (in-cluster ServiceAccount or opt-in kubeconfig) to inspect namespaces, pods, deployments, services, and restart counts. Explicitly reports unavailable outside Kubernetes.
 5. **Monitoring**: Self-instrumented `prom-client` metrics (`/metrics`) for CPU, memory, HTTP requests, error rates, and latency histograms, plus Prometheus HTTP API queries (`PROMETHEUS_URL`) when Prometheus is running.
-6. **Infrastructure (Terraform / AWS)**: Reads Terraform state/plan summaries and tracked `infra_resources` from PostgreSQL, plus non-destructive AWS identity check only when AWS credentials are explicitly configured.
+6. **Infrastructure (Terraform / AWS)**: Inspects packaged read-only Terraform `.tf` module/environment definitions and sanitized LocalStack `plan-summary.json` (never `.tfstate`, `.tfvars`, or secrets) alongside tracked `infra_resources` in PostgreSQL, plus non-destructive AWS identity check only when `AWS_STS_ENABLED=true` and credentials are explicitly configured.
 
 ---
 
@@ -71,7 +71,8 @@ Every dashboard module is backed by live integrations or real PostgreSQL records
 | **Phase 10** | Argo CD GitOps | Pinned Argo CD `v3.6.4` in `argocd`, `gitops/` `AppProject` + `Application` (`nexops-demo`), live sync/self-heal/rollback proof, backend `/api/v1/argocd/*`, frontend Argo CD dashboard | `kubectl`, Argo CD (**Complete**) |
 | **Phase 11** | Security, Testing & Docs | Local Trivy `fs`/`config`/`image` scans, backend & frontend `npm audit`, expanded backend & frontend test suites, CI Helm + Trivy `config` + advisory audit checks, updated `README.md` & `docs/*.md`, full end-to-end verification | `trivy`, `npm`, `vitest`, `helm`, `terraform` (**Complete**) |
 | **Phase 12** | Production Readiness Audit & Networking Hardening | Read-only production audit uncovering active `kindnet` `NetworkPolicy` enforcement blocking NodePort `30081`; hardened `nexops-backend` to internal `ClusterIP :4000`, routed health/readiness via Nginx `127.0.0.1:30080`, tightened CSP, updated docs/scripts, and deployed Helm revision 6 | `kubectl`, `helm`, `docker`, `vitest` (**Complete**) |
-| **Phase 13** | Portfolio & Demo Readiness | Portfolio audit, `README.md` badges & architecture/demo alignment, `SECURITY.md`, `docs/application-architecture.md` (with PostgreSQL ER schema), `docs/demo-guide.md`, and live screenshot capture (`docs/images/`) | `git`, `chrome`, `markdown` (**In Progress — Docs Review**) |
+| **Phase 13 (13A & 13B)** | Portfolio Docs, Runtime Security & Dashboard Polish | **13A:** `README.md` presentation & CI badges, `LICENSE` (`Apache-2.0`), `SECURITY.md`, `docs/application-architecture.md`, `docs/demo-guide.md`. **13B:** Compose `127.0.0.1` loopback binding, live GitHub Actions workflow runs UI with validated URLs (`githubWorkflowUrl.js`), packaged read-only Terraform `.tf` definitions & `.dockerignore`, Nginx `/assets/` CSP/Permissions-Policy headers, `0.6.0` version alignment, and Helm revision 7 deployment | `docker`, `helm`, `kubectl`, `vitest` (**Complete**) |
+| **Phase 14** | Portfolio Showcase & Final Doc Sync | Refresh all 5 NexOps dashboard captures + Grafana (`06`) and Infrastructure (`07`) screenshots from live `v0.6.0` cluster, and synchronize `README.md` and `docs/*.md` with Phase 13B implementation | `chrome`, `markdown`, `git` (**In Progress — Docs & Screenshots**) |
 
 ---
 
