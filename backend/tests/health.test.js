@@ -14,7 +14,8 @@ describe("Core Health, Readiness & Metrics Endpoints", () => {
     const res = await request(app).get("/health");
     expect(res.status).toBe(200);
     expect(res.body.status).toBe("ok");
-    expect(res.body.service).toBe("cloudops-backend");
+    expect(res.body.service).toBe("nexops-backend");
+    expect(res.body.version).toBe("0.6.0");
     expect(typeof res.body.uptimeSeconds).toBe("number");
     expect(res.headers["x-request-id"]).toBeTruthy();
   });

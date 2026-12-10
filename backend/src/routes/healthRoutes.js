@@ -8,7 +8,7 @@ const router = Router();
 router.get("/health", (_req, res) => {
   res.status(200).json({
     status: "ok",
-    service: "cloudops-backend",
+    service: "nexops-backend",
     version: config.APP_VERSION,
     environment: config.NODE_ENV,
     uptimeSeconds: Math.floor(process.uptime()),

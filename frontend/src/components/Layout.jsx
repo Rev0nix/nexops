@@ -124,7 +124,7 @@ export function Layout() {
             </div>
             <div className="mt-1.5 flex items-center justify-between text-slate-500 dark:text-slate-400">
               <span>API Version</span>
-              <span className="font-mono">{health?.version || "0.2.0"}</span>
+              <span className="font-mono">{health?.version || "0.6.0"}</span>
             </div>
           </div>
         </div>

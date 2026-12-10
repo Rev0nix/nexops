@@ -2,7 +2,7 @@ import pino from "pino";
 import { config } from "../config/env.js";
 
 export const logger = pino({
-  name: "cloudops-api",
+  name: "nexops-api",
   level: config.NODE_ENV === "test" ? "silent" : config.LOG_LEVEL,
   redact: {
     paths: [
@@ -15,7 +15,7 @@ export const logger = pino({
     censor: "[REDACTED]"
   },
   base: {
-    service: "cloudops-backend",
+    service: "nexops-backend",
     version: config.APP_VERSION,
     env: config.NODE_ENV
   }

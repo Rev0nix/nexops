@@ -40,7 +40,7 @@ export function OverviewPage() {
   const [deployForm, setDeployForm] = useState({
     serviceName: "",
     environment: "development",
-    imageTag: "v0.3.0",
+    imageTag: "v0.6.0",
     status: "succeeded",
     triggeredBy: "Rev0nix"
   });
@@ -164,7 +164,7 @@ export function OverviewPage() {
             <input
               type="text"
               required
-              placeholder="service-name (e.g. cloudops-api)"
+              placeholder="service-name (e.g. nexops-api)"
               value={serviceForm.name}
               onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-midnight-700 dark:bg-midnight-900"
@@ -253,7 +253,7 @@ export function OverviewPage() {
             <input
               type="text"
               required
-              placeholder="Image tag (e.g. v0.3.0)"
+              placeholder="Image tag (e.g. v0.6.0)"
               value={deployForm.imageTag}
               onChange={(e) =>
                 setDeployForm({ ...deployForm, imageTag: e.target.value })

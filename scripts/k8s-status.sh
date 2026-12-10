@@ -21,8 +21,14 @@ if command -v helm >/dev/null 2>&1; then
   helm list -n "${NAMESPACE}"
 fi
 
+BACKEND_SVC="nexops-backend"
+if ! kubectl -n "${NAMESPACE}" get svc nexops-backend >/dev/null 2>&1 \
+  && kubectl -n "${NAMESPACE}" get svc backend >/dev/null 2>&1; then
+  BACKEND_SVC="backend"
+fi
+
 echo ""
 echo "Access URLs:"
 echo "  Frontend UI:    http://127.0.0.1:30080"
 echo "  Health / Ready: http://127.0.0.1:30080/health and http://127.0.0.1:30080/ready"
-echo "  Backend Debug:  kubectl -n ${NAMESPACE} port-forward svc/nexops-backend 4000:4000"
+echo "  Backend Debug:  kubectl -n ${NAMESPACE} port-forward svc/${BACKEND_SVC} 4000:4000"

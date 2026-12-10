@@ -8,7 +8,8 @@ import { api } from "../src/api/endpoints.js";
 function mockStandardApi(overrides = {}) {
   vi.spyOn(api, "getHealth").mockResolvedValue({
     status: "ok",
-    version: "0.3.0",
+    service: "nexops-backend",
+    version: "0.6.0",
     environment: "test",
     uptimeSeconds: 42
   });
@@ -258,11 +259,12 @@ describe("NexOps Frontend Dashboard", () => {
     );
 
     expect(await screen.findByText("Platform Overview")).toBeInTheDocument();
+    expect(screen.getByText("0.6.0")).toBeInTheDocument();
     expect(screen.getByText("PostgreSQL: Connected")).toBeInTheDocument();
     expect(screen.getByText("Service registered: cloudops-api")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "CI/CD Pipeline" }));
-    expect(await screen.findByText("No Pipeline Executions Found")).toBeInTheDocument();
+    expect(await screen.findByText("No Local Pipeline Executions Recorded")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Docker" }));
     expect(await screen.findByText("cloudops-postgres")).toBeInTheDocument();
@@ -806,8 +808,196 @@ describe("NexOps Frontend Dashboard", () => {
     );
 
     expect(await screen.findByText("nexops-ci")).toBeInTheDocument();
+    expect(screen.getByText("No GitHub Actions Runs Found")).toBeInTheDocument();
     expect(screen.getByText("635722e")).toBeInTheDocument();
     expect(screen.getByText("lint")).toBeInTheDocument();
     expect(screen.getByText("trivy")).toBeInTheDocument();
+  });
+
+  it("renders live GitHub Actions runs on Pipelines page even when local DB runs are empty", async () => {
+    mockStandardApi({
+      getPipelines: async () => ({
+        githubActions: {
+          status: "connected",
+          connected: true,
+          repo: "Rev0nix/nexops",
+          reason: null,
+          runs: [
+            {
+              id: "48441476211",
+              name: "NexOps CI",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              updatedAt: "2026-12-10T00:40:27Z",
+              url: "https://github.com/Rev0nix/nexops/actions/runs/48441476211"
+            }
+          ]
+        },
+        storage: { status: "up", connected: true },
+        items: []
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/pipelines"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const runLink = await screen.findByRole("link", { name: /NexOps CI/i });
+    expect(runLink).toHaveAttribute(
+      "href",
+      "https://github.com/Rev0nix/nexops/actions/runs/48441476211"
+    );
+    expect(runLink).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText("2212c48")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText("Success")).toBeInTheDocument();
+    expect(screen.getByText("No Local Pipeline Executions Recorded")).toBeInTheDocument();
+  });
+
+  it("rejects untrusted, non-HTTPS, malformed, and unexpected-path GitHub workflow URLs", async () => {
+    mockStandardApi({
+      getPipelines: async () => ({
+        githubActions: {
+          status: "connected",
+          connected: true,
+          repo: "Rev0nix/nexops",
+          reason: null,
+          runs: [
+            {
+              id: "1",
+              name: "Valid Run",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              url: "https://github.com/Rev0nix/nexops/actions/runs/100"
+            },
+            {
+              id: "2",
+              name: "Insecure HTTP Run",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              url: "http://github.com/Rev0nix/nexops/actions/runs/101"
+            },
+            {
+              id: "3",
+              name: "External Host Run",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              url: "https://evil.example.com/Rev0nix/nexops/actions/runs/102"
+            },
+            {
+              id: "4",
+              name: "Malformed URL Run",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              url: "javascript:alert(1)"
+            },
+            {
+              id: "5",
+              name: "Unexpected Path Run",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              url: "https://github.com/Rev0nix/nexops/settings/secrets"
+            },
+            {
+              id: "6",
+              name: "Different Repo Run",
+              branch: "main",
+              commitSha: "2212c48",
+              status: "completed",
+              conclusion: "success",
+              createdAt: "2026-12-10T00:38:11Z",
+              url: "https://github.com/other-org/other-repo/actions/runs/103"
+            }
+          ]
+        },
+        storage: { status: "up", connected: true },
+        items: []
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/pipelines"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const validLink = await screen.findByRole("link", { name: /Valid Run/i });
+    expect(validLink).toHaveAttribute("href", "https://github.com/Rev0nix/nexops/actions/runs/100");
+    expect(validLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    for (const rejectedLabel of [
+      "Insecure HTTP Run",
+      "External Host Run",
+      "Malformed URL Run",
+      "Unexpected Path Run",
+      "Different Repo Run"
+    ]) {
+      expect(screen.getByText(rejectedLabel)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: new RegExp(rejectedLabel, "i") })).not.toBeInTheDocument();
+    }
+  });
+
+  it("distinguishes unavailable GitHub Actions integration and handles loading/error states on Pipelines page", async () => {
+    const user = userEvent.setup();
+    let attempt = 0;
+
+    mockStandardApi({
+      getPipelines: async () => {
+        attempt += 1;
+        if (attempt === 1) {
+          throw new Error("Pipelines endpoint timeout");
+        }
+        return {
+          githubActions: {
+            status: "unavailable",
+            connected: false,
+            repo: "Rev0nix/nexops",
+            reason: "GitHub API returned HTTP 403",
+            runs: []
+          },
+          storage: { status: "up", connected: true },
+          items: []
+        };
+      }
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/pipelines"]}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("Loading CI/CD pipelines...")).toBeInTheDocument();
+    expect(await screen.findByText("Pipelines endpoint timeout")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /retry/i }));
+
+    expect(await screen.findByText("GitHub Actions Unavailable")).toBeInTheDocument();
+    expect(screen.getAllByText("GitHub API returned HTTP 403").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("No GitHub Actions Runs Found")).not.toBeInTheDocument();
+    expect(screen.getByText("No Local Pipeline Executions Recorded")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /record pipeline run/i }));
+    expect(screen.getByPlaceholderText("Pipeline name")).toHaveValue("nexops-ci");
   });
 });

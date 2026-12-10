@@ -3,14 +3,15 @@ FROM node:22-alpine AS deps
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # Stage 2: Minimal non-root runtime image
 FROM node:22-alpine AS runtime
 
 ENV NODE_ENV=production \
-    PORT=4000
+    PORT=4000 \
+    TERRAFORM_DIR=/app/terraform
 
 WORKDIR /app
 
@@ -18,8 +19,13 @@ WORKDIR /app
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
-COPY --chown=node:node package.json ./
-COPY --chown=node:node src ./src
+COPY --chown=node:node backend/package.json ./
+COPY --chown=node:node backend/src ./src
+
+# Package non-sensitive Terraform definitions and optional sanitized LocalStack plan summary
+COPY --chown=node:node terraform/modules ./terraform/modules
+COPY --chown=node:node terraform/environments/dev/*.tf ./terraform/environments/dev/
+COPY --chown=node:node terraform/environments/localstack/*.tf terraform/environments/localstack/plan-summary.jso[n] ./terraform/environments/localstack/
 
 USER node
 

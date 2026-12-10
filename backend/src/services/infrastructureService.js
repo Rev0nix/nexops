@@ -9,6 +9,7 @@ const execFileAsync = promisify(execFile);
 
 const EXPECTED_MODULES = ["networking", "ecr", "iam", "compute"];
 const SECRET_LIKE_KEY_RE = /(secret|password|token|access_key|private_key|credential|session)/i;
+const SAFE_ENV_NAME_RE = /^[a-z0-9_-]{1,64}$/i;
 
 const sanitizedPlanSchema = z.object({
   status: z.enum(["available"]).default("available"),
@@ -37,15 +38,23 @@ const sanitizedPlanSchema = z.object({
     .max(500)
 });
 
+function isExistingDirectory(dirPath) {
+  try {
+    return fs.existsSync(dirPath) && !fs.lstatSync(dirPath).isSymbolicLink() && fs.statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function findFilesByExtension(dir, ext) {
-  if (!fs.existsSync(dir)) return [];
+  if (!isExistingDirectory(dir)) return [];
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === ".terraform") continue;
+    if (entry.isSymbolicLink() || entry.name.startsWith(".")) continue;
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...findFilesByExtension(fullPath, ext));
-    } else if (entry.name.endsWith(ext)) {
+    } else if (entry.isFile() && entry.name.endsWith(ext)) {
       results.push(path.relative(dir, fullPath));
     }
   }
@@ -53,10 +62,10 @@ function findFilesByExtension(dir, ext) {
 }
 
 function listTfFilesInDir(dirPath) {
-  if (!fs.existsSync(dirPath)) return [];
+  if (!isExistingDirectory(dirPath)) return [];
   return fs
     .readdirSync(dirPath, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".tf"))
+    .filter((entry) => entry.isFile() && !entry.isSymbolicLink() && entry.name.endsWith(".tf"))
     .map((entry) => entry.name)
     .sort();
 }
@@ -64,7 +73,21 @@ function listTfFilesInDir(dirPath) {
 export function resolveTerraformDir(options = {}) {
   const configured = (options.terraformDir ?? config.TERRAFORM_DIR ?? "").trim();
   if (configured) {
+    if (configured.includes("\0")) {
+      throw new Error("Invalid TERRAFORM_DIR configuration.");
+    }
     return path.resolve(configured);
+  }
+
+  const candidates = [
+    path.join(config.repoRoot, "terraform"),
+    path.join(process.cwd(), "terraform"),
+    "/app/terraform"
+  ];
+  for (const candidate of candidates) {
+    if (isExistingDirectory(candidate)) {
+      return candidate;
+    }
   }
   return path.join(config.repoRoot, "terraform");
 }
@@ -146,7 +169,38 @@ export function inspectTerraformModules(terraformDir) {
 }
 
 export function inspectSanitizedPlanSummary(terraformDir, environmentName = "localstack") {
-  const summaryPath = path.join(terraformDir, "environments", environmentName, "plan-summary.json");
+  if (!SAFE_ENV_NAME_RE.test(String(environmentName || ""))) {
+    return {
+      status: "unavailable",
+      available: false,
+      environment: "invalid",
+      target: "LocalStack Community",
+      generatedAt: null,
+      terraformVersion: null,
+      skippedModules: ["ecr"],
+      counts: null,
+      resources: [],
+      reason: "Invalid Terraform environment name."
+    };
+  }
+
+  const envsRoot = path.resolve(terraformDir, "environments");
+  const summaryPath = path.resolve(envsRoot, environmentName, "plan-summary.json");
+  if (!summaryPath.startsWith(`${envsRoot}${path.sep}`)) {
+    return {
+      status: "unavailable",
+      available: false,
+      environment: environmentName,
+      target: "LocalStack Community",
+      generatedAt: null,
+      terraformVersion: null,
+      skippedModules: ["ecr"],
+      counts: null,
+      resources: [],
+      reason: "Plan summary path escapes Terraform environments directory."
+    };
+  }
+
   if (!fs.existsSync(summaryPath)) {
     return {
       status: "not_generated",
@@ -162,6 +216,21 @@ export function inspectSanitizedPlanSummary(terraformDir, environmentName = "loc
         environmentName === "localstack"
           ? "Sanitized LocalStack plan summary has not been generated yet. Run ./scripts/terraform-localstack-plan.sh."
           : "Real AWS plan is intentionally not generated in Phase 9."
+    };
+  }
+
+  if (fs.lstatSync(summaryPath).isSymbolicLink()) {
+    return {
+      status: "unavailable",
+      available: false,
+      environment: environmentName,
+      target: "LocalStack Community",
+      generatedAt: null,
+      terraformVersion: null,
+      skippedModules: ["ecr"],
+      counts: null,
+      resources: [],
+      reason: "Symlinked plan summary files are not permitted."
     };
   }
 

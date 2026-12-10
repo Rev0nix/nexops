@@ -169,4 +169,35 @@ describe("Kubernetes Service Adapter", () => {
     expect(helmNginx).toContain("location = /ready");
     expect(helmNginx).not.toContain("30081");
   });
+
+  it("preserves security headers on /assets/ and deduplicates proxy headers in Compose and Helm Nginx configs", () => {
+    const composeNginx = fs.readFileSync(path.join(REPO_ROOT, "frontend/nginx.conf"), "utf8");
+    const helmNginx = fs.readFileSync(
+      path.join(REPO_ROOT, "helm/nexops/templates/nginx-configmap.yaml"),
+      "utf8"
+    );
+
+    for (const conf of [composeNginx, helmNginx]) {
+      const assetsMatch = conf.match(/location \/assets\/ \{([\s\S]*?)\n\s*\}/);
+      expect(assetsMatch).not.toBeNull();
+      const assetsBlock = assetsMatch[1];
+
+      expect(assetsBlock).toContain('Cache-Control "public, max-age=31536000, immutable" always');
+      expect(assetsBlock).not.toContain("expires 1y");
+      expect(assetsBlock).toContain('X-Frame-Options "SAMEORIGIN" always');
+      expect(assetsBlock).toContain('X-Content-Type-Options "nosniff" always');
+      expect(assetsBlock).toContain('Referrer-Policy "strict-origin-when-cross-origin" always');
+      expect(assetsBlock).toContain("Permissions-Policy");
+      expect(assetsBlock).toContain("Content-Security-Policy");
+
+      for (const proxyLoc of ["location /api/", "location = /health", "location = /ready"]) {
+        const proxyMatch = conf.match(new RegExp(`${proxyLoc} \\{([\\s\\S]*?)\\n\\s*\\}`));
+        expect(proxyMatch).not.toBeNull();
+        expect(proxyMatch[1]).toContain("proxy_hide_header Content-Security-Policy");
+        expect(proxyMatch[1]).toContain("proxy_hide_header Referrer-Policy");
+        expect(proxyMatch[1]).toContain("proxy_hide_header X-Content-Type-Options");
+        expect(proxyMatch[1]).toContain("proxy_hide_header X-Frame-Options");
+      }
+    }
+  });
 });
