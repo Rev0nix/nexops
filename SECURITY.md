@@ -59,9 +59,9 @@ NexOps is built and validated for **local developer workstations and isolated lo
 ## Known Security Limitations
 
 1. **No user authentication or API authorization:** Intended for trusted local loopback access only.
-2. **Docker Compose frontend bind address:** `docker-compose.yml` binds `${FRONTEND_PORT:-3000}:8080` (`0.0.0.0:3000` by default) unless overridden; local operators on untrusted networks should restrict port `3000` via host firewall or `127.0.0.1` binding.
+2. **Docker Compose frontend bind address:** `docker-compose.yml` binds `${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-3000}:8080` (`127.0.0.1:3000` localhost default). Explicitly setting `FRONTEND_BIND_ADDRESS=0.0.0.0` exposes the unauthenticated frontend dashboard and proxied write API on all host network interfaces and should only be used intentionally on trusted networks with suitable protections (such as a host firewall or authenticating reverse proxy).
 3. **Cluster-internal Argo CD TLS (`ARGOCD_INSECURE_TLS=true`):** Enabled in `helm/nexops/values.yaml` for self-signed `kind` Argo CD certificates; mount a cluster CA bundle before production use.
-4. **Nginx `/assets/` header inheritance:** Because Nginx `add_header` in location blocks overrides server-level `add_header` directives, static asset responses under `/assets/` omit `Content-Security-Policy` and `Permissions-Policy`.
+4. **Nginx proxy & static asset headers:** Because Nginx `add_header` inside a `location` block resets server-level header inheritance, `/assets/` explicitly sets `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` alongside `Cache-Control`, while proxy locations hide duplicate upstream security headers.
 5. **Monitoring namespace `PodSecurity: privileged`:** Required in `monitoring` for `prometheus-node-exporter` (`hostNetwork`/`hostPID`); isolated from `nexops` and `nexops-gitops-demo`.
 6. **Alertmanager `local-null` receiver:** No authenticated external alerting webhook/SMTP integration is configured.
 

@@ -44,7 +44,7 @@ flowchart TB
   BE -->|"Read-Only Bearer Token (HTTPS)"| ARGO["Argo CD v3.6.4 (namespace: argocd)<br/>AppProjects: nexops-demo, monitoring"]
   BE -->|"Read-Only Allowlisted PromQL"| PROM["Prometheus + Grafana + Alertmanager<br/>kube-prometheus-stack 94.5.0 (namespace: monitoring)"]
   BE -.->|"Host Dev Only (/var/run/docker.sock)"| DOCK["Docker Engine Socket<br/>(Intentionally Unmounted in Compose & K8s)"]
-  BE -.->|"Host Dev / Mounted Repo Only"| TF["Terraform v1.17.3 + LocalStack Community 4.4.0<br/>(127.0.0.1:4566 · Plan-Only · Zero AWS Apply)"]
+  BE -.->|"Packaged Configs + Compose :ro Mount"| TF["Terraform v1.17.3 + LocalStack Community 4.4.0<br/>(127.0.0.1:4566 · Plan-Only · Zero AWS Apply)"]
   BE -.->|"Optional Public HTTPS API"| GH["GitHub Actions REST API<br/>(Rev0nix/nexops)"]
 ```
 
@@ -76,7 +76,7 @@ flowchart TB
 | **Argo CD GitOps (`argocd`)** | **Locally Running** | Reconciles `nexops-monitoring` and `nexops-demo` (`nexops-gitops-demo`); backend queries Argo CD API read-only via runtime Secret `nexops-argocd-secret`. |
 | **GitHub Actions Sync** | **Live Public API** | Queries workflow runs for `Rev0nix/nexops` (`GITHUB_TOKEN` optional for higher rate limits; skipped in `NODE_ENV=test`). |
 | **Docker Engine Integration** | **Host-Only / Unavailable in Containers** | Reads `/var/run/docker.sock` when running backend directly on host (`npm run dev:backend`). Intentionally reports `Unavailable` in Compose and Kubernetes where the socket is not mounted. |
-| **Terraform + LocalStack Community** | **Host CLI / Offline + Local Plan** | `dev` and `localstack` validate with `terraform fmt` / `validate`; `./scripts/terraform-localstack-plan.sh` produces a 23-resource `plan-summary.json` (`ecr` skipped in LocalStack Community). See limitation below for containerized runtime detection. |
+| **Terraform + LocalStack Community** | **Packaged Configs / Local Plan** | `backend/Dockerfile` packages non-sensitive `.tf` module/env files (and Compose mounts `./terraform:ro` for live `plan-summary.json` visibility) without `terraform` CLI in-container. Missing `plan-summary.json` reports `not_generated`, `ecr` is unsupported in LocalStack Community, and zero AWS resources are provisioned. |
 | **Real AWS Provisioning & STS** | **Disabled by Default** | `AWS_STS_ENABLED=false`; no real AWS credentials are stored or used, and `terraform apply` / `destroy` / `import` are never executed. |
 | **Authentication & Public Cloud** | **Not Implemented (Local Only)** | No user authentication/RBAC on UI/API; Alertmanager uses `local-null` receiver; designed for local `kind` / Compose use, not public-internet production. |
 
@@ -332,7 +332,7 @@ See [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/ci-cd-architectu
 - **Port already in use (`3000`, `4000`, `5432`, `30080`):** Check listeners with `ss -tlnp | grep -E ':(3000|4000|5432|30080)\b'`.
 - **`cloudops-backend` fails after `.env` password change:** Existing PostgreSQL data in `cloudops_postgres_data` retains the password from initial bootstrap. Restore the matching `POSTGRES_PASSWORD` or explicitly reset the dev volume.
 - **Docker page in UI shows `Unavailable`:** Expected inside Docker Compose and Kubernetes because neither mounts `/var/run/docker.sock` into the backend container for least-privilege isolation.
-- **Infrastructure page shows `Not Initialized` inside Kubernetes or Compose:** Expected because [backend/Dockerfile](backend/Dockerfile) packages only the Node.js API (`src/`) without `terraform/` or the `terraform` CLI binary; run `npm run dev:backend` on the host to inspect local `terraform/` modules and `plan-summary.json` in the UI.
+- **Infrastructure page shows `CLI unavailable` or `plan-summary not_generated` inside containers:** [backend/Dockerfile](backend/Dockerfile) packages non-sensitive `.tf` module and environment definitions (excluding `.tfstate`, `.tfvars`, and `.env`), and `docker-compose.yml` mounts `./terraform` read-only so host `plan-summary.json` updates are visible. The `terraform` CLI binary is intentionally omitted from the runtime image, missing plan summaries truthfully report `not_generated` (run `./scripts/terraform-localstack-plan.sh` on the host), LocalStack ECR remains unsupported in Community edition, and runtime visibility does not mean Terraform has been applied or AWS provisioned.
 - **Argo CD or Monitoring UI inaccessible directly:** Both are intentionally `ClusterIP`-only; use `kubectl port-forward` to `127.0.0.1`.
 - **Docker build or Trivy DB pull fails behind proxy:** Ensure Docker daemon proxy/registry settings or pre-populated `trivy-cache` volume are available.
 
@@ -341,8 +341,8 @@ See [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/ci-cd-architectu
 ## Known Limitations & Future Improvements
 
 - **Local `kind` environment vs public cloud:** NexOps targets local `kind` (`nexops-local`) and Docker Compose rather than a public-cloud production cluster; `kindnet` enforces `NetworkPolicy` locally via `kube-network-policies` (`nftables`), keeping `nexops-backend` internal (`ClusterIP :4000`) and reachable only via the frontend proxy (`127.0.0.1:30080`), `monitoring` metrics scraping (`:9091`), or `kubectl port-forward`.
-- **No application authentication / authorization:** The NexOps UI and REST API do not enforce user login or RBAC and assume private loopback / trusted local access. In `docker-compose.yml`, the frontend service binds `${FRONTEND_PORT:-3000}:8080` by default unless prefixed with `127.0.0.1:`.
-- **Docker & Terraform container runtime limits:** `/var/run/docker.sock` is intentionally unmounted in Compose/K8s, and `terraform/` + `terraform` CLI are not packaged in the backend container image.
+- **No application authentication / authorization:** The NexOps UI and REST API do not enforce user login or RBAC and assume private loopback / trusted local access. In `docker-compose.yml`, `frontend` binds `${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-3000}:8080` (`127.0.0.1:3000` localhost default); changing `FRONTEND_BIND_ADDRESS` (e.g., to `0.0.0.0`) can expose the unauthenticated dashboard and proxied write API to other network interfaces.
+- **Docker & Terraform container runtime limits:** `/var/run/docker.sock` is intentionally unmounted in Compose/K8s. While [backend/Dockerfile](backend/Dockerfile) packages non-sensitive `.tf` definitions (and Compose mounts `./terraform:ro` for live `plan-summary.json` updates), the `terraform` CLI binary is omitted from the runtime image, missing plan summaries report `not_generated`, AWS provisioning remains disabled (`AWS_STS_ENABLED=false`), LocalStack Community does not support ECR, and runtime visibility never implies Terraform was applied or infrastructure provisioned.
 - **AWS not configured & LocalStack Community scope:** `AWS_STS_ENABLED=false`, real AWS credentials are absent, and ECR/KMS rotation/real IAM enforcement differ between LocalStack Community and real AWS.
 - **Cluster-internal Argo CD TLS & Alertmanager:** `ARGOCD_INSECURE_TLS=true` is enabled for self-signed `kind` Argo CD certificates (production should mount a cluster CA bundle), and Alertmanager uses a `local-null` receiver with no external notification webhooks.
 

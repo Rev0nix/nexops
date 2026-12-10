@@ -15,7 +15,7 @@ if ! kind get clusters | grep -qx "${CLUSTER_NAME}"; then
 fi
 
 echo "Building nexops-backend:${IMAGE_TAG}..."
-docker build -t "nexops-backend:${IMAGE_TAG}" "${REPO_ROOT}/backend"
+docker build -f "${REPO_ROOT}/backend/Dockerfile" -t "nexops-backend:${IMAGE_TAG}" "${REPO_ROOT}"
 
 echo "Building nexops-frontend:${IMAGE_TAG}..."
 docker build \

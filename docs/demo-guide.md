@@ -51,7 +51,7 @@ curl -sS --noproxy '*' http://127.0.0.1:30080/api/v1/integrations
 **What to point out on `/`:**
 - **Zero fake telemetry:** Every card reflects live probes or real PostgreSQL row counts.
 - **Connected integrations:** `PostgreSQL` (`Up`, `6` migrations), `Kubernetes` (`Connected`), `Prometheus` (`Connected`), `GitHub Actions` (`Connected` for `Rev0nix/nexops`), and `Argo CD` (`Connected`, `v3.6.4`).
-- **Intentional security & runtime boundaries:** `Docker Engine` shows `Unavailable` (no `/var/run/docker.sock` mounted in Kubernetes), `AWS` shows `Not Configured` (`AWS_STS_ENABLED=false`), and `Terraform` shows `Not Initialized` in-cluster (available when running the backend on the host).
+- **Intentional security & runtime boundaries:** `Docker Engine` shows `Unavailable` (no `/var/run/docker.sock` mounted in Kubernetes) and `AWS` shows `Not Configured` (`AWS_STS_ENABLED=false`). `Terraform` inspects packaged read-only `.tf` module/environment definitions inside containers (and `./terraform:ro` in Compose), while `terraform` CLI stays absent from the runtime image, missing `plan-summary.json` reports `not_generated`, LocalStack ECR remains unsupported in Community edition, and runtime visibility never implies Terraform apply or real AWS provisioning.
 
 ---
 

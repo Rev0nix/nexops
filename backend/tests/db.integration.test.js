@@ -172,7 +172,7 @@ describeWithDb("PostgreSQL Integration Suite (Isolated Test DB)", () => {
     const pipeRes = await request(app)
       .post("/api/v1/pipelines")
       .send({
-        pipelineName: "cloudops-ci",
+        pipelineName: "nexops-ci",
         branch: "feature/phase-3-postgresql",
         commitSha: "1234567abcdef",
         triggerType: "push",

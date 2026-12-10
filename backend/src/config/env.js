@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
@@ -6,6 +7,16 @@ import { z } from "zod";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "../../..");
+
+let packageVersion = "0.6.0";
+try {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
+  if (typeof pkg.version === "string" && pkg.version.trim()) {
+    packageVersion = pkg.version.trim();
+  }
+} catch {
+  // Preserve fallback version if package.json is unavailable
+}
 
 dotenv.config({ path: path.join(repoRoot, ".env"), quiet: true });
 dotenv.config({ quiet: true });
@@ -58,7 +69,7 @@ const envSchema = z.object({
   LOCALSTACK_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(1500),
   AWS_REGION: z.string().optional().default(""),
   AWS_STS_ENABLED: booleanFlag,
-  APP_VERSION: z.string().default("0.3.0")
+  APP_VERSION: z.string().default(packageVersion)
 });
 
 export function resolveDatabaseUrl(data) {

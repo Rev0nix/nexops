@@ -29,7 +29,7 @@ export async function fetchGitHubPipelineRuns(options = {}) {
     const timer = setTimeout(() => controller.abort(), 2000);
     const headers = {
       Accept: "application/vnd.github+json",
-      "User-Agent": "cloudops-platform-backend"
+      "User-Agent": "nexops-platform-backend"
     };
     if (token) {
       headers.Authorization = `Bearer ${token}`;

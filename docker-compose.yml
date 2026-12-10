@@ -27,8 +27,8 @@ services:
 
   migrate:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     image: cloudops-backend:local
     container_name: cloudops-migrate
     command: ["node", "src/db/cli.js", "migrate"]
@@ -57,8 +57,8 @@ services:
 
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     image: cloudops-backend:local
     container_name: cloudops-backend
     restart: unless-stopped
@@ -81,9 +81,12 @@ services:
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       ARGOCD_SERVER_URL: ${ARGOCD_SERVER_URL:-}
       GITHUB_REPO: ${GITHUB_REPO:-Rev0nix/nexops}
+      TERRAFORM_DIR: ${TERRAFORM_DIR:-/app/terraform}
       AWS_REGION: ${AWS_REGION:-}
     ports:
       - "127.0.0.1:${PORT:-4000}:4000"
+    volumes:
+      - ./terraform:/app/terraform:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,7 +120,7 @@ services:
     container_name: cloudops-frontend
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-3000}:8080"
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-3000}:8080"
     depends_on:
       backend:
         condition: service_healthy

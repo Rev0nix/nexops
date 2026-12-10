@@ -9,7 +9,8 @@ import {
   checkLocalStackStatus,
   getInfrastructureStatus,
   inspectSanitizedPlanSummary,
-  inspectTerraformCli
+  inspectTerraformCli,
+  resolveTerraformDir
 } from "../src/services/infrastructureService.js";
 
 const tempDirs = [];
@@ -209,5 +210,72 @@ describe("Infrastructure & Terraform Service (Phase 9)", () => {
     expect(res.body.terraform.modules).toHaveLength(4);
     expect(res.body.aws.provisioningAllowed).toBe(false);
     expect(res.body).not.toHaveProperty("rawState");
+  });
+
+  it("blocks path traversal and symlinked plan summaries while resolving TERRAFORM_DIR safely", () => {
+    const tfDir = makeTempTerraformDir();
+    const lsDir = path.join(tfDir, "environments", "localstack");
+    fs.mkdirSync(lsDir, { recursive: true });
+    fs.mkdirSync(path.join(tfDir, ".terraform"), { recursive: true });
+    fs.writeFileSync(path.join(tfDir, ".terraform", "ignored.tf"), "# hidden dir");
+    fs.writeFileSync(path.join(tfDir, "terraform.tfstate"), '{"secret_leak":"never-read"}');
+    fs.writeFileSync(path.join(tfDir, "secret.tfvars"), 'db_password = "never-read"');
+
+    const outsideSecret = path.join(tfDir, "secret-outside.json");
+    fs.writeFileSync(outsideSecret, JSON.stringify({ token: "never-expose" }));
+    fs.symlinkSync(outsideSecret, path.join(lsDir, "plan-summary.json"));
+
+    expect(inspectSanitizedPlanSummary(tfDir, "../dev").status).toBe("unavailable");
+    expect(inspectSanitizedPlanSummary(tfDir, "../../etc").status).toBe("unavailable");
+    const symlinkRes = inspectSanitizedPlanSummary(tfDir, "localstack");
+    expect(symlinkRes.status).toBe("unavailable");
+    expect(symlinkRes.reason).toContain("Symlinked");
+
+    expect(() => resolveTerraformDir({ terraformDir: "/app/terraform\0evil" })).toThrow(
+      /Invalid TERRAFORM_DIR/
+    );
+    expect(resolveTerraformDir({ terraformDir: tfDir })).toBe(path.resolve(tfDir));
+  });
+
+  it("reads packaged Terraform definitions without Terraform CLI and excludes sensitive files", async () => {
+    const tfDir = makeTempTerraformDir();
+    for (const mod of ["networking", "ecr", "iam", "compute"]) {
+      const modDir = path.join(tfDir, "modules", mod);
+      fs.mkdirSync(modDir, { recursive: true });
+      fs.writeFileSync(path.join(modDir, "main.tf"), "# module");
+    }
+    fs.mkdirSync(path.join(tfDir, "environments", "dev"), { recursive: true });
+    fs.writeFileSync(path.join(tfDir, "environments", "dev", "main.tf"), "# dev");
+    fs.mkdirSync(path.join(tfDir, "environments", "localstack"), { recursive: true });
+    fs.writeFileSync(path.join(tfDir, "environments", "localstack", "main.tf"), "# ls");
+    fs.writeFileSync(path.join(tfDir, "terraform.tfstate"), '{"resources":[{"secret":"nope"}]}');
+    fs.writeFileSync(path.join(tfDir, ".env"), "AWS_SECRET_ACCESS_KEY=nope");
+
+    const status = await getInfrastructureStatus({
+      terraformDir: tfDir,
+      execTerraformVersion: async () => ({ available: false, reason: "Terraform CLI absent" })
+    });
+
+    expect(status.terraform.status).toBe("configured");
+    expect(status.terraform.cliAvailable).toBe(false);
+    expect(status.terraform.configFilesCount).toBe(6);
+    expect(status.terraform.planSummary.status).toBe("not_generated");
+    expect(status.aws.provisioningAllowed).toBe(false);
+    expect(JSON.stringify(status)).not.toContain("nope");
+  });
+
+  it("packages non-sensitive Terraform files safely in backend Dockerfile and .dockerignore", () => {
+    const repoRoot = path.resolve(process.cwd(), "..");
+    const dockerfile = fs.readFileSync(path.join(repoRoot, "backend", "Dockerfile"), "utf8");
+    const dockerignore = fs.readFileSync(path.join(repoRoot, ".dockerignore"), "utf8");
+
+    expect(dockerfile).toContain("TERRAFORM_DIR=/app/terraform");
+    expect(dockerfile).toContain("COPY --chown=node:node terraform/modules ./terraform/modules");
+    expect(dockerfile).toContain("terraform/environments/dev/*.tf");
+    expect(dockerfile).toContain("terraform/environments/localstack/*.tf");
+    expect(dockerignore).toContain("**/.terraform");
+    expect(dockerignore).toContain("**/*.tfstate");
+    expect(dockerignore).toContain("**/*.tfvars");
+    expect(dockerignore).toContain(".env");
   });
 });
