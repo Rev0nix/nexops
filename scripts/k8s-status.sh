@@ -23,5 +23,6 @@ fi
 
 echo ""
 echo "Access URLs:"
-echo "  Frontend UI: http://127.0.0.1:30080"
-echo "  Backend API: http://127.0.0.1:30081/health"
+echo "  Frontend UI:    http://127.0.0.1:30080"
+echo "  Health / Ready: http://127.0.0.1:30080/health and http://127.0.0.1:30080/ready"
+echo "  Backend Debug:  kubectl -n ${NAMESPACE} port-forward svc/nexops-backend 4000:4000"

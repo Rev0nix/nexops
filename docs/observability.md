@@ -21,7 +21,7 @@ flowchart TB
     end
 
     subgraph NS_NEX["Namespace: nexops (Helm Release: nexops)"]
-      BE_SVC["Service: nexops-backend (NodePort 30081 -> 4000)<br/>/metrics blocked (403 METRICS_INTERNAL_ONLY)"]
+      BE_SVC["Service: nexops-backend (ClusterIP :4000)<br/>Internal only · /metrics blocked (403 METRICS_INTERNAL_ONLY)"]
       BE_MET["Service: nexops-backend-metrics (ClusterIP :9091)"]
       BE["Deployment: nexops-backend<br/>Port 4000 (API) · Port 9091 (/metrics)"]
       FE["Deployment: nexops-frontend (Nginx :8080)<br/>/metrics blocked (403)"]
@@ -104,7 +104,7 @@ kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9
 ### Internal-Only `/metrics` Exposure
 - `backend/src/services/metricsService.js` instruments HTTP request count (`cloudops_http_requests_total`), errors (`cloudops_http_errors_total`), duration histogram (`cloudops_http_request_duration_seconds`), active requests (`cloudops_http_active_requests`), and Node.js runtime metrics (`cloudops_process_*`).
 - Unmatched routes map to `route="unmatched"` in `metricsMiddleware.js` to prevent high-cardinality label explosion.
-- In Kubernetes (`helm/nexops/`), `METRICS_INTERNAL_ONLY=true` blocks `GET /metrics` (`403 METRICS_INTERNAL_ONLY`) on the public NodePort (`30081`) and Nginx frontend (`30080`), while a dedicated internal HTTP listener (`METRICS_PORT=9091`) serves `GET /metrics` only over the `ClusterIP` service `nexops-backend-metrics:9091`.
+- In Kubernetes (`helm/nexops/`), `METRICS_INTERNAL_ONLY=true` blocks `GET /metrics` (`403 METRICS_INTERNAL_ONLY`) on the backend API listener (`:4000`) and Nginx frontend NodePort (`30080`), while a dedicated internal HTTP listener (`METRICS_PORT=9091`) serves `GET /metrics` only over the `ClusterIP` service `nexops-backend-metrics:9091`.
 - `NetworkPolicy` restricts ingress to port `9091` exclusively from namespace `monitoring`.
 
 ### Backend API Endpoints (Read-Only Prometheus Proxy)

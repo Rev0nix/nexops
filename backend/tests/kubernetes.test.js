@@ -1,5 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { getKubernetesOverview } from "../src/services/kubernetesService.js";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 describe("Kubernetes Service Adapter", () => {
   it("returns not_connected when disabled and outside cluster", async () => {
@@ -72,9 +77,9 @@ describe("Kubernetes Service Adapter", () => {
             {
               metadata: { name: "backend", namespace: "nexops" },
               spec: {
-                type: "NodePort",
+                type: "ClusterIP",
                 clusterIP: "10.96.0.10",
-                ports: [{ port: 4000, targetPort: 4000, nodePort: 30081, protocol: "TCP" }]
+                ports: [{ port: 4000, targetPort: 4000, protocol: "TCP" }]
               }
             }
           ]
@@ -119,5 +124,49 @@ describe("Kubernetes Service Adapter", () => {
     expect(res.status).toBe("not_connected");
     expect(res.connected).toBe(false);
     expect(res.reason).toContain("ECONNREFUSED");
+  });
+
+  it("keeps backend internal (ClusterIP :4000) with restrictive NetworkPolicy in Helm and Kustomize manifests", () => {
+    const helmValues = fs.readFileSync(path.join(REPO_ROOT, "helm/nexops/values.yaml"), "utf8");
+    const helmNetPol = fs.readFileSync(
+      path.join(REPO_ROOT, "helm/nexops/templates/networkpolicy.yaml"),
+      "utf8"
+    );
+    const helmNginx = fs.readFileSync(
+      path.join(REPO_ROOT, "helm/nexops/templates/nginx-configmap.yaml"),
+      "utf8"
+    );
+    const k8sBackendSvc = fs.readFileSync(
+      path.join(REPO_ROOT, "k8s/base/backend-service.yaml"),
+      "utf8"
+    );
+    const k8sNetPol = fs.readFileSync(
+      path.join(REPO_ROOT, "k8s/base/networkpolicy.yaml"),
+      "utf8"
+    );
+    const kindConfig = fs.readFileSync(path.join(REPO_ROOT, "k8s/kind-config.yaml"), "utf8");
+
+    expect(helmValues).toMatch(/backend:\s*\n[\s\S]*?type:\s*ClusterIP[\s\S]*?port:\s*4000/);
+    expect(helmValues).toMatch(/metricsPort:\s*9091/);
+    expect(helmValues).toMatch(/networkPolicy:\s*\n\s*enabled:\s*true/);
+    expect(helmValues).toMatch(/frontend:\s*\n[\s\S]*?type:\s*NodePort[\s\S]*?nodePort:\s*30080/);
+    expect(helmValues).not.toContain("30081");
+
+    expect(k8sBackendSvc).toMatch(/type:\s*ClusterIP/);
+    expect(k8sBackendSvc).toMatch(/port:\s*4000/);
+    expect(k8sBackendSvc).not.toContain("30081");
+
+    expect(kindConfig).toContain("30080");
+    expect(kindConfig).not.toContain("30081");
+
+    expect(helmNetPol).toContain("app.kubernetes.io/name: frontend");
+    expect(helmNetPol).toContain("kubernetes.io/metadata.name: monitoring");
+    expect(k8sNetPol).toContain("app.kubernetes.io/name: frontend");
+    expect(k8sNetPol).toContain("kubernetes.io/metadata.name: monitoring");
+
+    expect(helmNginx).toContain("location /api/");
+    expect(helmNginx).toContain("location = /health");
+    expect(helmNginx).toContain("location = /ready");
+    expect(helmNginx).not.toContain("30081");
   });
 });

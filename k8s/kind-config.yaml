@@ -9,8 +9,3 @@ nodes:
         hostPort: 30080
         listenAddress: "127.0.0.1"
         protocol: TCP
-      # Backend API NodePort (http://127.0.0.1:30081)
-      - containerPort: 30081
-        hostPort: 30081
-        listenAddress: "127.0.0.1"
-        protocol: TCP

@@ -419,9 +419,9 @@ describe("NexOps Frontend Dashboard", () => {
         services: [
           {
             name: "backend",
-            type: "NodePort",
+            type: "ClusterIP",
             clusterIP: "10.96.0.2",
-            ports: [{ port: 4000, nodePort: 30081, protocol: "TCP" }]
+            ports: [{ port: 4000, protocol: "TCP" }]
           }
         ]
       })
