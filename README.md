@@ -1,71 +1,98 @@
 # NexOps — End-to-End DevOps Automation Platform
 
-NexOps is a local-first DevOps engineering and infrastructure visibility platform integrating Docker, Kubernetes, Helm, GitHub Actions, Argo CD GitOps, Prometheus & Grafana monitoring, modular Terraform + LocalStack simulation, and Trivy security scanning around a real PostgreSQL-backed control plane.
+[![NexOps CI](https://github.com/Rev0nix/nexops/actions/workflows/ci.yml/badge.svg)](https://github.com/Rev0nix/nexops/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Kubernetes kind](https://img.shields.io/badge/Kubernetes-kind%20v1.37-326CE5?logo=kubernetes&logoColor=white)
+![Helm 3](https://img.shields.io/badge/Helm-v3-0F1689?logo=helm&logoColor=white)
+![Argo CD v3.6.4](https://img.shields.io/badge/Argo%20CD-v3.6.4-EF7B4D?logo=argo&logoColor=white)
+![Prometheus & Grafana](https://img.shields.io/badge/Observability-Prometheus%20%26%20Grafana-E6522C?logo=prometheus&logoColor=white)
+![Terraform v1.17.3](https://img.shields.io/badge/Terraform-v1.17.3-844FBA?logo=terraform&logoColor=white)
+![Trivy Security](https://img.shields.io/badge/Security-Trivy%20%26%20npm%20audit-1904DA?logo=aquasecurity&logoColor=white)
 
-> **Current Status:** Phases 1–11 complete (`main` engineering, containerization, CI/CD, `kind`/Helm Kubernetes, Prometheus/Grafana monitoring, Argo CD GitOps, modular Terraform + LocalStack Community planning, security verification, tests, and documentation). Zero real AWS resources are provisioned.
+NexOps is a local-first DevOps engineering and infrastructure visibility platform integrating **Docker Compose**, **Kubernetes (`kind` + Helm/Kustomize)**, **GitHub Actions CI + Trivy**, **Argo CD GitOps**, **Prometheus & Grafana observability**, and **modular Terraform + LocalStack simulation** around a **PostgreSQL 16** control plane and **React 19** SRE dashboard.
+
+> **Current Status:** Phases 1–12 complete (`main`). The platform runs locally on Docker Compose and a `kind` cluster (`nexops-local`) with enforced `NetworkPolicy`, `PodSecurity: restricted`, Argo CD GitOps (`nexops-demo` and `nexops-monitoring`), Prometheus/Grafana monitoring, and offline/LocalStack Terraform validation. Zero real AWS resources are provisioned.
 
 ---
 
 ## Project Overview & Design Principles
 
-NexOps avoids mock dashboards and fabricated telemetry: every module connects to an actual local integration or PostgreSQL table and surfaces explicit availability states (`connected`, `configured`, `not_configured`, `unavailable`, or `disabled` with reason) when an external dependency or socket is absent.
+NexOps is designed as a realistic, verifiable DevOps platform with **zero mock dashboards and zero fabricated metrics**. Every panel queries a real PostgreSQL table or live local integration and surfaces explicit availability states (`connected`, `up`, `unavailable`, `not_initialized`, or `not_configured` with reason) whenever a dependency or runtime socket is absent.
 
-Key engineering goals:
-- **Real state persistence:** PostgreSQL 16 schema migrations track registered services, deployments, CI/CD pipeline runs/stages, infrastructure resource summaries, and platform activity events.
-- **Least-privilege runtime hardening:** Non-root containers, read-only root filesystems, dropped Linux capabilities, Kubernetes `restricted` Pod Security Standard, scoped RBAC, internal-only Prometheus `/metrics`, and read-only Argo CD API access.
-- **Zero accidental cloud spend:** Real AWS provisioning is disabled by default (`AWS_STS_ENABLED=false`), Terraform uses offline validation (`dev`) and isolated local simulation (`localstack`), and `terraform apply` is never run automatically.
+Key engineering principles:
+- **Real state persistence:** PostgreSQL 16 with 6 SQL migrations tracks registered services, deployments, CI/CD pipeline runs and stages, infrastructure inventory, and platform activity events.
+- **Least-privilege runtime hardening:** Non-root containers (`UID 70` / `1000` / `101`), `readOnlyRootFilesystem: true`, `capabilities.drop: ["ALL"]`, `PodSecurity: restricted` on `nexops`, internal `ClusterIP` backend (`:4000`) enforced by `kindnet` `NetworkPolicy`, internal-only `/metrics` (`:9091`), and read-only Argo CD RBAC.
+- **Zero accidental cloud spend:** Real AWS provisioning and STS probing are disabled by default (`AWS_STS_ENABLED=false`), Terraform uses offline validation (`dev`) and isolated local simulation (`localstack`), and `terraform apply` is never executed automatically.
 
 ---
 
-## Architecture Diagram
+## Architecture Overview
+
+See [docs/application-architecture.md](docs/application-architecture.md) for the complete full-stack, PostgreSQL ER schema, and platform architecture reference.
 
 ```mermaid
 flowchart TB
   User["Local Operator / Browser<br/>http://127.0.0.1:30080 (kind) · http://localhost:3000 (Compose)"]
-  User --> FE["Frontend Dashboard (React 19 + Vite + Tailwind)<br/>Nginx Unprivileged (:8080) · /api/* Reverse Proxy"]
-  FE -->|"REST /api/v1/*"| BE["Backend REST API (Node.js 22 + Express)<br/>Port 4000 (API) · Port 9091 (Internal /metrics)"]
+  User --> FE["Frontend Dashboard (React 19 + Vite + Tailwind)<br/>Nginx Unprivileged (:8080) · /api/*, /health, /ready Proxy"]
+  FE -->|"Internal REST (:4000)<br/>NetworkPolicy-Restricted"| BE["Backend REST API (Node.js 22 + Express 4)<br/>ClusterIP :4000 (API) · ClusterIP :9091 (Internal /metrics)"]
 
-  BE --> PG["PostgreSQL 16 Alpine<br/>6 SQL Migrations · Service/Deploy/Pipeline/Activity Data"]
+  BE --> PG["PostgreSQL 16 Alpine<br/>6 SQL Migrations · Service/Deploy/Pipeline/Infra/Activity"]
   BE -->|"In-Cluster SA RBAC (get/list)"| K8S["Kubernetes API (kind: nexops-local)<br/>Namespace: nexops (PodSecurity: restricted)"]
   BE -->|"Read-Only Bearer Token (HTTPS)"| ARGO["Argo CD v3.6.4 (namespace: argocd)<br/>AppProjects: nexops-demo, monitoring"]
-  BE -->|"Read-Only Allowlisted PromQL"| PROM["Prometheus + Grafana (namespace: monitoring)<br/>kube-prometheus-stack 94.5.0"]
-  BE -->|"Optional Read-Only Socket"| DOCK["Docker Engine Socket<br/>(Unmounted in Compose/K8s by Default)"]
-  BE -->|"Inspects *.tf + Sanitized plan-summary.json"| TF["Terraform v1.17.3 + LocalStack Community 4.4.0<br/>(127.0.0.1:4566 · Plan-Only · Zero AWS Apply)"]
-  BE -.->|"Optional HTTPS API"| GH["GitHub Actions REST API<br/>(Rev0nix/nexops)"]
+  BE -->|"Read-Only Allowlisted PromQL"| PROM["Prometheus + Grafana + Alertmanager<br/>kube-prometheus-stack 94.5.0 (namespace: monitoring)"]
+  BE -.->|"Host Dev Only (/var/run/docker.sock)"| DOCK["Docker Engine Socket<br/>(Intentionally Unmounted in Compose & K8s)"]
+  BE -.->|"Host Dev / Mounted Repo Only"| TF["Terraform v1.17.3 + LocalStack Community 4.4.0<br/>(127.0.0.1:4566 · Plan-Only · Zero AWS Apply)"]
+  BE -.->|"Optional Public HTTPS API"| GH["GitHub Actions REST API<br/>(Rev0nix/nexops)"]
 ```
 
 ---
 
 ## Technology Stack
 
-| Layer | Technologies & Pinned Versions |
+| Layer | Technologies & Versions |
 | --- | --- |
-| **Frontend** | React 19, Vite 7, Tailwind CSS 3, React Router 7, Recharts, Lucide React, Nginx Unprivileged (`1.29-alpine`) |
-| **Backend** | Node.js 22 (`node:22-alpine`), Express 4, Zod 4, `pg` 8, `helmet` 8, `cors`, `express-rate-limit`, `pino`, `prom-client`, `@kubernetes/client-node` |
-| **Database** | PostgreSQL 16 Alpine (`postgres:16-alpine`), custom SQL migration CLI |
+| **Frontend** | React 19, Vite 7, Tailwind CSS 3, React Router 7, Recharts 2, Lucide React, Nginx Unprivileged (`1.29-alpine`) |
+| **Backend** | Node.js 22 (`node:22-alpine`), Express 4, Zod 4, `pg` 8, `helmet` 8, `cors`, `express-rate-limit`, `pino` 9, `prom-client` 15 |
+| **Database** | PostgreSQL 16 Alpine (`postgres:16-alpine`), custom SQL migration CLI (`6` migrations) |
 | **Containers & LocalStack** | Docker Engine, Docker Compose v2+, LocalStack Community `4.4.0` |
-| **Kubernetes & GitOps** | `kind`, Kustomize (`k8s/base`), Helm v3 (`helm/nexops`), Argo CD `v3.6.4` |
-| **Observability** | `kube-prometheus-stack` `94.5.0` (Prometheus `v3.16.0`, Grafana `v13.3.2`, Alertmanager `v0.35.1`, Prometheus Operator, `kube-state-metrics`, `node-exporter`) |
+| **Kubernetes & GitOps** | `kind` (`v1.37.0`), Kustomize (`k8s/base`), Helm v3 (`helm/nexops`), Argo CD `v3.6.4` |
+| **Observability** | `kube-prometheus-stack` `94.5.0` (Prometheus `v3.16.0`, Grafana `v13.3.2`, Alertmanager `v0.35.1`, Prometheus Operator `v0.95.2`, `kube-state-metrics` `v2.20.0`, `node-exporter` `v1.13.1`) |
 | **Infrastructure as Code** | Terraform `v1.17.3`, `hashicorp/aws ~> 5.0` (`networking`, `ecr`, `iam`, `compute`) |
 | **CI/CD & Security Testing** | GitHub Actions, ESLint 9, Vitest 5, Supertest, Testing Library, Trivy (`fs`, `config`, `image`), `npm audit` |
 
 ---
 
-## Features & Integrations Status
+## Features & Implementation Status
 
-| Integration | Mode / Category | Actual Behavior in NexOps |
+| Capability / Integration | Mode / Status | Actual Behavior in NexOps |
 | --- | --- | --- |
-| **PostgreSQL 16 (`cloudops`)** | **Locally Running** | Runs in Docker Compose and Kubernetes (`nexops-postgres-pvc`), stores services, deployments, pipelines, activity, and tracked infra records. |
-| **Kubernetes (`nexops-local` `kind`)** | **Locally Running** | Live in-cluster inspection via `@kubernetes/client-node` and least-privilege ServiceAccount (`KUBE_ENABLED=true` in Helm/K8s; `false` outside cluster). |
-| **Prometheus & Grafana (`monitoring`)** | **Locally Running** | Managed by Argo CD (`nexops-monitoring`), scrapes internal `nexops-backend-metrics:9091`, serves 5 Grafana dashboards and 7 NexOps alert rules; backend queries allowlisted PromQL read-only. |
-| **Argo CD GitOps (`argocd`)** | **Locally Running** | Reconciles `nexops-monitoring` and `nexops-demo` (`nexops-gitops-demo`); backend queries Argo CD REST API using read-only `nexops` token stored in runtime Secret. |
-| **LocalStack Community (`4.4.0`)** | **Locally Running (Simulated AWS)** | Isolated container (`nexops-localstack`) bound to `127.0.0.1:4566` for local Terraform `plan` simulation (`networking`, `iam`, `compute`). |
-| **Terraform `dev` Environment** | **Offline-Validated Only** | Validated with `terraform fmt` and `terraform init -backend=false && validate`; **never applied to real AWS**. |
-| **Docker Engine Integration** | **Conditionally Available** | Queries `/var/run/docker.sock` read-only when running backend locally on the host; intentionally shows `Unavailable` inside Docker Compose and Kubernetes where Docker socket is not mounted for security. |
-| **GitHub Actions Sync** | **External (Network / Optional Token)** | Queries public workflow runs for `Rev0nix/nexops` (`GITHUB_TOKEN` optional for higher rate limits); skipped in `NODE_ENV=test` unless explicitly tested. |
-| **Real AWS Provisioning & STS** | **Disabled / Unsupported by Default** | `AWS_STS_ENABLED=false`; no real AWS credentials are stored or used, and `terraform apply` / `destroy` / `import` are never executed. |
-| **Amazon ECR in LocalStack** | **Unsupported in Community Edition** | Excluded from `terraform/environments/localstack/` because ECR requires LocalStack Pro; `plan-summary.json` records `skippedModules: ["ecr"]`. |
-| **Alert Notifications & NetworkPolicy** | **Local-Only Behavior** | Alertmanager uses `local-null` receiver only (no external webhook/email); `kindnet` enforces `NetworkPolicy` via `kube-network-policies` (`nftables`), keeping backend and PostgreSQL internal while allowing frontend proxy (`:4000`) and `monitoring` scraping (`:9091`). |
+| **PostgreSQL 16 (`cloudops`)** | **Locally Running** | Runs in Docker Compose and Kubernetes (`nexops-postgres-pvc`), persisting services, deployments, pipeline runs/stages, infra inventory, and activity events. |
+| **Kubernetes (`nexops-local` `kind`)** | **Locally Running** | Live in-cluster inspection via least-privilege `nexops-backend` ServiceAccount (`KUBE_ENABLED=true` in Helm/K8s; `false` outside cluster). |
+| **Backend Network Hardening** | **Enforced (`ClusterIP`)** | `nexops-backend` is internal `ClusterIP :4000`; `kindnet` enforces `NetworkPolicy` (`nftables`) permitting only `nexops-frontend` (`:4000`) and `monitoring` (`:9091`). |
+| **Prometheus, Grafana & Alertmanager** | **Locally Running** | Managed by Argo CD (`nexops-monitoring`); scrapes `nexops-backend-metrics:9091`, serves 5 Grafana dashboards and 7 `PrometheusRule` alerts; `/metrics` returns `403` externally. |
+| **Argo CD GitOps (`argocd`)** | **Locally Running** | Reconciles `nexops-monitoring` and `nexops-demo` (`nexops-gitops-demo`); backend queries Argo CD API read-only via runtime Secret `nexops-argocd-secret`. |
+| **GitHub Actions Sync** | **Live Public API** | Queries workflow runs for `Rev0nix/nexops` (`GITHUB_TOKEN` optional for higher rate limits; skipped in `NODE_ENV=test`). |
+| **Docker Engine Integration** | **Host-Only / Unavailable in Containers** | Reads `/var/run/docker.sock` when running backend directly on host (`npm run dev:backend`). Intentionally reports `Unavailable` in Compose and Kubernetes where the socket is not mounted. |
+| **Terraform + LocalStack Community** | **Host CLI / Offline + Local Plan** | `dev` and `localstack` validate with `terraform fmt` / `validate`; `./scripts/terraform-localstack-plan.sh` produces a 23-resource `plan-summary.json` (`ecr` skipped in LocalStack Community). See limitation below for containerized runtime detection. |
+| **Real AWS Provisioning & STS** | **Disabled by Default** | `AWS_STS_ENABLED=false`; no real AWS credentials are stored or used, and `terraform apply` / `destroy` / `import` are never executed. |
+| **Authentication & Public Cloud** | **Not Implemented (Local Only)** | No user authentication/RBAC on UI/API; Alertmanager uses `local-null` receiver; designed for local `kind` / Compose use, not public-internet production. |
+
+---
+
+## Dashboard Screenshots
+
+Live captures from the running `nexops-local` `kind` deployment (dark theme, `1440×900`). See [docs/images/README.md](docs/images/README.md) for the complete 7-screenshot checklist and manual capture instructions for Grafana and host-mode Terraform/LocalStack views.
+
+| Platform Overview (`/` — Live Integrations) | Kubernetes Cluster (`/kubernetes` — `kind` `v1.37.0`) |
+| :---: | :---: |
+| ![NexOps Platform Overview](docs/images/01-overview-dashboard.png) | ![NexOps Kubernetes Cluster](docs/images/03-kubernetes-cluster.png) |
+
+| Argo CD GitOps (`/argocd` — `v3.6.4`) | Monitoring & Telemetry (`/monitoring` — Prometheus `v3.16.0`) |
+| :---: | :---: |
+| ![NexOps Argo CD GitOps](docs/images/04-argocd-gitops.png) | ![NexOps Monitoring and Telemetry](docs/images/05-monitoring-metrics.png) |
 
 ---
 
@@ -73,16 +100,17 @@ flowchart TB
 
 ```text
 nexops/
-├── .github/workflows/   # GitHub Actions CI, Trivy fs/config/image, Terraform & Helm checks
-├── backend/             # Node.js + Express REST API, PostgreSQL migrations, Vitest suites
-├── docs/                # Architecture, CI/CD, K8s, Observability, Argo CD, Terraform docs
-├── frontend/            # React + Vite + Tailwind dashboard, Dockerfile, Nginx config, Vitest
+├── .github/workflows/   # GitHub Actions CI (lint, tests, Trivy fs/config/image, Terraform, Helm)
+├── backend/             # Node.js 22 + Express 4 REST API, PostgreSQL migrations, Vitest suites
+├── docs/                # Architecture, CI/CD, K8s, Observability, Argo CD, Terraform, Demo, Images
+├── frontend/            # React 19 + Vite + Tailwind dashboard, Dockerfile, Nginx config, Vitest
 ├── gitops/              # Argo CD AppProjects & Applications (nexops-demo, monitoring)
-├── helm/nexops/         # Reusable Helm chart (Deployments, Jobs, RBAC, NetworkPolicy, PVC)
-├── k8s/                 # Kustomize base manifests & kind-config.yaml
-├── monitoring/          # kube-prometheus-stack Helm values, ServiceMonitor, rules, dashboards
-├── scripts/             # Postgres init, kind/Helm, Argo CD, monitoring & LocalStack helpers
-├── terraform/           # Modules (networking, ecr, iam, compute) + dev & localstack envs
+├── helm/nexops/         # Reusable Helm chart (ClusterIP backend, NodePort frontend, RBAC, NetworkPolicy, PVC)
+├── k8s/                 # Kustomize base manifests (k8s/base/) & kind-config.yaml
+├── monitoring/          # kube-prometheus-stack Helm values, ServiceMonitor, PrometheusRule, 5 dashboards
+├── scripts/             # Postgres init, kind/Helm, Argo CD, monitoring & LocalStack helper scripts
+├── terraform/           # Modules (networking, ecr, iam, compute) + dev & localstack environments
+├── SECURITY.md          # Security model, controls, limitations & vulnerability reporting
 └── docker-compose.yml   # Local stack (postgres, migrate, backend, frontend)
 ```
 
@@ -91,7 +119,7 @@ nexops/
 ## Prerequisites
 
 - **Local Dev / Testing:** Node.js `>= 20` (tested on `v26.12.1`), npm `11+`, Docker `>= 24`, Docker Compose `>= v2`
-- **Kubernetes / GitOps / Monitoring:** `kind`, `kubectl`, `helm`
+- **Kubernetes / GitOps / Monitoring:** `kind`, `kubectl`, `helm` (`v3`)
 - **IaC & Security:** `terraform` (`v1.17.3` tested), `trivy` CLI or `aquasec/trivy:latest` Docker image
 
 ---
@@ -102,9 +130,9 @@ nexops/
 ```bash
 cp .env.example .env
 ```
-Review `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`, and `CORS_ORIGIN` in `.env` (never commit `.env`).
+Review `POSTGRES_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL`, `GITHUB_REPO=Rev0nix/nexops`, and `CORS_ORIGIN` in `.env` (never commit `.env`).
 
-> **Compatibility defaults:** `docker-compose.yml` preserves legacy `cloudops_*` database (`POSTGRES_DB=cloudops`, `POSTGRES_USER=cloudops_user`), volume (`cloudops_postgres_data`), and network (`cloudops_internal`) defaults for seamless compatibility with existing volumes and PostgreSQL init scripts, while defaulting `GITHUB_REPO` to `Rev0nix/nexops`.
+> **Compatibility defaults:** `docker-compose.yml` preserves legacy `cloudops_*` database (`POSTGRES_DB=cloudops`, `POSTGRES_USER=cloudops_user`), volume (`cloudops_postgres_data`), and network (`cloudops_internal`) defaults for compatibility with existing volumes and PostgreSQL init scripts, while defaulting `GITHUB_REPO` to `Rev0nix/nexops`.
 
 ### Build, Start & Inspect
 ```bash
@@ -114,9 +142,9 @@ docker compose logs -f
 ```
 Startup sequence:
 1. `cloudops-postgres` (`postgres:16-alpine`) passes `pg_isready`.
-2. `cloudops-migrate` executes SQL migrations and exits `0`.
-3. `cloudops-backend` (`node:22-alpine`, non-root UID `1000`) passes `/health`.
-4. `cloudops-frontend` (`nginxinc/nginx-unprivileged:1.29-alpine`, non-root UID `101`) serves `http://localhost:3000` and passes `/nginx-health`.
+2. `cloudops-migrate` runs SQL migrations and exits `0`.
+3. `cloudops-backend` (`node:22-alpine`, UID `1000`) passes `/health`.
+4. `cloudops-frontend` (`nginxinc/nginx-unprivileged:1.29-alpine`, UID `101`) serves `http://localhost:3000` and passes `/nginx-health`.
 
 ### Stop Safely & Backup/Restore
 ```bash
@@ -131,7 +159,9 @@ cat backup-file.sql | docker compose exec -T postgres psql -U "${POSTGRES_USER:-
 
 ---
 
-## 2. Local Development Setup (Without App Containers)
+## 2. Local Development Setup (Host Backend + Frontend)
+
+Running the backend on the host lets NexOps detect `/var/run/docker.sock`, the local `terraform/` directory, and `terraform/environments/localstack/plan-summary.json`:
 
 ```bash
 npm run db:up          # Starts postgres:16-alpine + creates cloudops_test via scripts/postgres-init/
@@ -148,24 +178,43 @@ npm run dev:frontend   # http://localhost:5173
 
 ## 3. Kubernetes & Helm Deployment (`kind`)
 
-See [docs/kubernetes-architecture.md](docs/kubernetes-architecture.md) for the full architecture, `PodSecurity: restricted` enforcement, RBAC, and persistence details.
+See [docs/kubernetes-architecture.md](docs/kubernetes-architecture.md) for the full architecture, `PodSecurity: restricted` enforcement, RBAC, `NetworkPolicy`, and persistence details.
 
 ```bash
 ./scripts/kind-create.sh        # Creates nexops-local kind cluster (127.0.0.1:30080)
 ./scripts/kind-load-images.sh   # Builds & imports backend/frontend images into kind
-./scripts/k8s-deploy.sh         # Validates chart, creates Secret safely, runs migrations & deploys
+./scripts/k8s-deploy.sh         # Validates chart, preserves Secret, runs migrations & deploys
 ./scripts/k8s-status.sh         # Prints deployments, pods, services, jobs, PVCs
 ```
+
+> **Note when updating `:local` images:** `helm/nexops/values.yaml` uses `tag: local` with `pullPolicy: IfNotPresent`. After running `./scripts/kind-load-images.sh` and `./scripts/k8s-deploy.sh`, restart the application Deployments so pods pick up the rebuilt images and any `subPath`-mounted Nginx ConfigMap updates:
+> ```bash
+> kubectl -n nexops rollout restart deployment/nexops-backend deployment/nexops-frontend
+> ```
+
 Access:
 - **Frontend Dashboard:** `http://127.0.0.1:30080` (Nginx proxies `/api/*`, `/health`, and `/ready` to the internal `ClusterIP` backend)
 - **Health / Readiness Checks:** `http://127.0.0.1:30080/health` and `http://127.0.0.1:30080/ready`
 - **Direct Backend Debugging (Internal Service):** `kubectl -n nexops port-forward svc/nexops-backend 4000:4000`
 
+### Health, Readiness & API Verification Commands
+
+If your shell uses an HTTP proxy, bypass it for loopback endpoints (`NO_PROXY=127.0.0.1,localhost` or `curl --noproxy '*'`):
+
+```bash
+curl -sS --noproxy '*' -I http://127.0.0.1:30080/
+curl -sS --noproxy '*' http://127.0.0.1:30080/health
+curl -sS --noproxy '*' http://127.0.0.1:30080/ready
+curl -sS --noproxy '*' http://127.0.0.1:30080/api/v1/overview
+curl -sS --noproxy '*' http://127.0.0.1:30080/api/v1/integrations
+curl -sS --noproxy '*' -w '\nHTTP_CODE:%{http_code}\n' http://127.0.0.1:30080/metrics   # Expect 403 METRICS_INTERNAL_ONLY
+```
+
 Helm validation & safe cleanup:
 ```bash
 helm lint ./helm/nexops
 helm template nexops ./helm/nexops --namespace nexops
-./scripts/k8s-cleanup.sh                         # Preserves nexops-postgres-pvc
+./scripts/k8s-cleanup.sh                                # Preserves nexops-postgres-pvc
 ./scripts/k8s-cleanup.sh --delete-pvc --delete-cluster  # Destructive full teardown
 ```
 
@@ -173,7 +222,7 @@ helm template nexops ./helm/nexops --namespace nexops
 
 ## 4. Monitoring with Prometheus & Grafana
 
-See [docs/observability.md](docs/observability.md) for architecture, 5 dashboards, 7 `PrometheusRule` alerts, and internal `:9091` `/metrics` isolation.
+See [docs/observability.md](docs/observability.md) for architecture, 5 provisioned dashboards, 7 `PrometheusRule` alerts, and internal `:9091` `/metrics` isolation.
 
 ```bash
 ./scripts/monitoring-install.sh
@@ -229,65 +278,81 @@ terraform -chdir=terraform/environments/localstack init -backend=false && terraf
 ./scripts/localstack-stop.sh
 ```
 - **Never run `terraform apply`, `terraform destroy`, or `terraform import`** against real AWS without explicit approval and credentials.
-- Real AWS ECR is intentionally excluded from `terraform/environments/localstack/` because Amazon ECR requires LocalStack Pro.
+- Real AWS ECR is excluded from `terraform/environments/localstack/` because Amazon ECR requires LocalStack Pro.
 
 ---
 
-## 7. Security Scanning & Dependency Auditing
+## 7. Five-Minute Demonstration Guide
 
-Run security scans locally using Trivy (`aquasec/trivy:latest`) and `npm audit`:
+For the complete presenter walkthrough, see **[docs/demo-guide.md](docs/demo-guide.md)**. Quick summary:
+1. **Cluster & Security Posture (0:00–1:00):** Run `./scripts/k8s-status.sh`, `kubectl -n nexops get svc,networkpolicy,pvc`, and verify `/health` (`200`), `/ready` (`200`), and `/metrics` (`403` external block).
+2. **Overview & PostgreSQL Persistence (1:00–2:00):** Open `http://127.0.0.1:30080/`, inspect live integration statuses, optionally register a service or deployment from the UI, and verify the persisted audit trail on `/activity`.
+3. **CI/CD & Kubernetes (2:00–3:00):** Review live `Rev0nix/nexops` workflow runs on `/pipelines` and live `nexops-local` workloads on `/kubernetes`.
+4. **Argo CD & Observability (3:00–4:00):** Show `nexops-demo` and `nexops-monitoring` (`Synced` / `Healthy`) on `/argocd`, live Prometheus metrics/alerts on `/monitoring`, and Grafana via `port-forward`.
+5. **Terraform & Security Gates (4:00–5:00):** Run `terraform fmt -check` + `validate`, inspect `terraform/environments/localstack/plan-summary.json`, and review [.github/workflows/ci.yml](.github/workflows/ci.yml) Trivy gates.
+
+---
+
+## 8. Security Scanning, Testing & Validation
 
 ```bash
-# Filesystem scan (vulnerabilities in prod deps, misconfigurations, secrets)
+# Application linting, tests & production build
+npm run lint                 # Backend + frontend ESLint
+npm test                     # Backend unit + PostgreSQL integration tests + frontend Vitest suite
+npm run build:frontend       # Production Vite build (frontend/dist/)
+
+# Infrastructure static validation
+helm lint ./helm/nexops
+helm template nexops ./helm/nexops --namespace nexops > /dev/null
+kubectl kustomize k8s/base > /dev/null
+docker compose config -q
+terraform fmt -check -recursive terraform/
+
+# Trivy filesystem, config & image scans (HIGH/CRITICAL blocking)
 docker run --rm -v "$(pwd):/workspace" -v trivy-cache:/root/.cache aquasec/trivy:latest fs \
   --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 /workspace
-
-# Explicit IaC / Kubernetes / Helm / Dockerfile config scan
 docker run --rm -v "$(pwd):/workspace" -v trivy-cache:/root/.cache aquasec/trivy:latest config \
   --severity HIGH,CRITICAL --exit-code 1 /workspace
-
-# Local container image scans
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache \
   aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code 1 nexops-backend:local
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache \
   aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code 1 nexops-frontend:local
 
-# Dependency vulnerability audits (review carefully; do not blind-upgrade majors)
+# Dependency vulnerability audits
 npm --prefix backend audit --omit=dev
 npm --prefix frontend audit --omit=dev
 ```
-
----
-
-## 8. Testing & Validation Commands
-
-```bash
-npm run lint                 # Backend + frontend ESLint
-npm test                     # Backend unit + PostgreSQL integration tests + frontend Vitest suite
-npm run build:frontend       # Production Vite build (frontend/dist/)
-helm lint ./helm/nexops      # Helm chart lint
-docker compose config -q     # Validate Compose syntax without starting/restarting containers
-terraform fmt -check -recursive terraform/
-```
-See [.github/workflows/ci.yml](.github/workflows/ci.yml) and [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md) for the automated CI workflow.
+See [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/ci-cd-architecture.md](docs/ci-cd-architecture.md), and [SECURITY.md](SECURITY.md).
 
 ---
 
 ## Troubleshooting
 
+- **`curl http://127.0.0.1:30080` returns `400 Direct IP access is not allowed`:** Your shell has `http_proxy` / `https_proxy` set. Export `NO_PROXY=127.0.0.1,localhost` or run `curl --noproxy '*' http://127.0.0.1:30080/health`.
 - **Port already in use (`3000`, `4000`, `5432`, `30080`):** Check listeners with `ss -tlnp | grep -E ':(3000|4000|5432|30080)\b'`.
 - **`cloudops-backend` fails after `.env` password change:** Existing PostgreSQL data in `cloudops_postgres_data` retains the password from initial bootstrap. Restore the matching `POSTGRES_PASSWORD` or explicitly reset the dev volume.
 - **Docker page in UI shows `Unavailable`:** Expected inside Docker Compose and Kubernetes because neither mounts `/var/run/docker.sock` into the backend container for least-privilege isolation.
+- **Infrastructure page shows `Not Initialized` inside Kubernetes or Compose:** Expected because [backend/Dockerfile](backend/Dockerfile) packages only the Node.js API (`src/`) without `terraform/` or the `terraform` CLI binary; run `npm run dev:backend` on the host to inspect local `terraform/` modules and `plan-summary.json` in the UI.
 - **Argo CD or Monitoring UI inaccessible directly:** Both are intentionally `ClusterIP`-only; use `kubectl port-forward` to `127.0.0.1`.
 - **Docker build or Trivy DB pull fails behind proxy:** Ensure Docker daemon proxy/registry settings or pre-populated `trivy-cache` volume are available.
 
 ---
 
-## Limitations & Future Improvements
+## Known Limitations & Future Improvements
 
-- **Single-node local `kind` networking (`kindnet`):** `kindnet` enforces `NetworkPolicy` locally via `kube-network-policies` (`nftables`), so `nexops-backend` remains internal (`ClusterIP :4000`) and reachable only via the frontend proxy (`127.0.0.1:30080`), `monitoring` metrics scraping (`:9091`), or `kubectl port-forward`. Production multi-node clusters should still validate CNI policy parity (e.g., Calico or Cilium).
-- **LocalStack Community scope:** ECR, KMS rotation enforcement, and real IAM evaluation differences mean `terraform/environments/dev` must be separately planned against an isolated AWS sandbox before any future production rollout.
-- **Cluster-internal Argo CD TLS:** `ARGOCD_INSECURE_TLS=true` is enabled in `helm/nexops/values.yaml` for self-signed `kind` certificates; production deployments should mount a cluster CA bundle instead.
-- **Alert routing & auth:** Grafana and Argo CD credentials live in Kubernetes Secrets, while the NexOps UI/API currently assumes private loopback/trusted-network access without user authentication or external Alertmanager webhooks.
+- **Local `kind` environment vs public cloud:** NexOps targets local `kind` (`nexops-local`) and Docker Compose rather than a public-cloud production cluster; `kindnet` enforces `NetworkPolicy` locally via `kube-network-policies` (`nftables`), keeping `nexops-backend` internal (`ClusterIP :4000`) and reachable only via the frontend proxy (`127.0.0.1:30080`), `monitoring` metrics scraping (`:9091`), or `kubectl port-forward`.
+- **No application authentication / authorization:** The NexOps UI and REST API do not enforce user login or RBAC and assume private loopback / trusted local access. In `docker-compose.yml`, the frontend service binds `${FRONTEND_PORT:-3000}:8080` by default unless prefixed with `127.0.0.1:`.
+- **Docker & Terraform container runtime limits:** `/var/run/docker.sock` is intentionally unmounted in Compose/K8s, and `terraform/` + `terraform` CLI are not packaged in the backend container image.
+- **AWS not configured & LocalStack Community scope:** `AWS_STS_ENABLED=false`, real AWS credentials are absent, and ECR/KMS rotation/real IAM enforcement differ between LocalStack Community and real AWS.
+- **Cluster-internal Argo CD TLS & Alertmanager:** `ARGOCD_INSECURE_TLS=true` is enabled for self-signed `kind` Argo CD certificates (production should mount a cluster CA bundle), and Alertmanager uses a `local-null` receiver with no external notification webhooks.
 
-See [docs/implementation-plan.md](docs/implementation-plan.md) for the complete 11-phase roadmap and verification history.
+See [docs/implementation-plan.md](docs/implementation-plan.md) for the complete phased roadmap and verification history.
+
+---
+
+## License
+
+NexOps is licensed under the **Apache License 2.0** (SPDX identifier: `Apache-2.0`).
+
+- Full repository license text: [LICENSE](LICENSE)
+- Official Apache License 2.0 specification: https://www.apache.org/licenses/LICENSE-2.0

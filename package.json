@@ -2,6 +2,7 @@
   "name": "nexops",
   "version": "0.2.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "NexOps — A production-oriented cloud and DevOps engineering platform featuring Docker, Kubernetes, CI/CD automation, infrastructure monitoring, and security scanning.",
   "scripts": {
     "dev:backend": "npm --prefix backend run dev",
