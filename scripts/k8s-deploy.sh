@@ -70,5 +70,10 @@ fi
 
 echo ""
 echo "Deployment complete. Run ./scripts/k8s-status.sh to inspect resources."
-echo "Frontend UI:  http://127.0.0.1:30080"
-echo "Backend API:  http://127.0.0.1:30081/health"
+echo "Frontend UI:    http://127.0.0.1:30080"
+echo "Health / Ready: http://127.0.0.1:30080/health and http://127.0.0.1:30080/ready"
+if [ "${DEPLOY_METHOD}" = "helm" ]; then
+  echo "Backend Debug:  kubectl -n ${NAMESPACE} port-forward svc/${RELEASE_NAME}-backend 4000:4000"
+else
+  echo "Backend Debug:  kubectl -n ${NAMESPACE} port-forward svc/backend 4000:4000"
+fi

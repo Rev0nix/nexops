@@ -65,7 +65,7 @@ flowchart TB
 | **GitHub Actions Sync** | **External (Network / Optional Token)** | Queries public workflow runs for `Rev0nix/nexops` (`GITHUB_TOKEN` optional for higher rate limits); skipped in `NODE_ENV=test` unless explicitly tested. |
 | **Real AWS Provisioning & STS** | **Disabled / Unsupported by Default** | `AWS_STS_ENABLED=false`; no real AWS credentials are stored or used, and `terraform apply` / `destroy` / `import` are never executed. |
 | **Amazon ECR in LocalStack** | **Unsupported in Community Edition** | Excluded from `terraform/environments/localstack/` because ECR requires LocalStack Pro; `plan-summary.json` records `skippedModules: ["ecr"]`. |
-| **Alert Notifications & NetworkPolicy** | **Local-Only Caveats** | Alertmanager uses `local-null` receiver only (no external webhook/email); `kind`'s default `kindnet` CNI accepts `NetworkPolicy` manifests without enforcing pod-level firewall rules unless replaced with Calico/Cilium. |
+| **Alert Notifications & NetworkPolicy** | **Local-Only Behavior** | Alertmanager uses `local-null` receiver only (no external webhook/email); `kindnet` enforces `NetworkPolicy` via `kube-network-policies` (`nftables`), keeping backend and PostgreSQL internal while allowing frontend proxy (`:4000`) and `monitoring` scraping (`:9091`). |
 
 ---
 
@@ -151,14 +151,15 @@ npm run dev:frontend   # http://localhost:5173
 See [docs/kubernetes-architecture.md](docs/kubernetes-architecture.md) for the full architecture, `PodSecurity: restricted` enforcement, RBAC, and persistence details.
 
 ```bash
-./scripts/kind-create.sh        # Creates nexops-local kind cluster (127.0.0.1:30080 & 30081)
+./scripts/kind-create.sh        # Creates nexops-local kind cluster (127.0.0.1:30080)
 ./scripts/kind-load-images.sh   # Builds & imports backend/frontend images into kind
 ./scripts/k8s-deploy.sh         # Validates chart, creates Secret safely, runs migrations & deploys
 ./scripts/k8s-status.sh         # Prints deployments, pods, services, jobs, PVCs
 ```
 Access:
-- **Frontend Dashboard:** `http://127.0.0.1:30080`
-- **Backend Health / Readiness:** `http://127.0.0.1:30081/health` and `http://127.0.0.1:30081/ready`
+- **Frontend Dashboard:** `http://127.0.0.1:30080` (Nginx proxies `/api/*`, `/health`, and `/ready` to the internal `ClusterIP` backend)
+- **Health / Readiness Checks:** `http://127.0.0.1:30080/health` and `http://127.0.0.1:30080/ready`
+- **Direct Backend Debugging (Internal Service):** `kubectl -n nexops port-forward svc/nexops-backend 4000:4000`
 
 Helm validation & safe cleanup:
 ```bash
@@ -274,7 +275,7 @@ See [.github/workflows/ci.yml](.github/workflows/ci.yml) and [docs/ci-cd-archite
 
 ## Troubleshooting
 
-- **Port already in use (`3000`, `4000`, `5432`, `30080`, `30081`):** Check listeners with `ss -tlnp | grep -E ':(3000|4000|5432|30080|30081)\b'`.
+- **Port already in use (`3000`, `4000`, `5432`, `30080`):** Check listeners with `ss -tlnp | grep -E ':(3000|4000|5432|30080)\b'`.
 - **`cloudops-backend` fails after `.env` password change:** Existing PostgreSQL data in `cloudops_postgres_data` retains the password from initial bootstrap. Restore the matching `POSTGRES_PASSWORD` or explicitly reset the dev volume.
 - **Docker page in UI shows `Unavailable`:** Expected inside Docker Compose and Kubernetes because neither mounts `/var/run/docker.sock` into the backend container for least-privilege isolation.
 - **Argo CD or Monitoring UI inaccessible directly:** Both are intentionally `ClusterIP`-only; use `kubectl port-forward` to `127.0.0.1`.
@@ -284,7 +285,7 @@ See [.github/workflows/ci.yml](.github/workflows/ci.yml) and [docs/ci-cd-archite
 
 ## Limitations & Future Improvements
 
-- **Single-node local `kind` networking (`kindnet`):** Default `kindnet` CNI does not enforce `NetworkPolicy` ingress/egress rules locally; production or multi-node clusters should run Calico or Cilium.
+- **Single-node local `kind` networking (`kindnet`):** `kindnet` enforces `NetworkPolicy` locally via `kube-network-policies` (`nftables`), so `nexops-backend` remains internal (`ClusterIP :4000`) and reachable only via the frontend proxy (`127.0.0.1:30080`), `monitoring` metrics scraping (`:9091`), or `kubectl port-forward`. Production multi-node clusters should still validate CNI policy parity (e.g., Calico or Cilium).
 - **LocalStack Community scope:** ECR, KMS rotation enforcement, and real IAM evaluation differences mean `terraform/environments/dev` must be separately planned against an isolated AWS sandbox before any future production rollout.
 - **Cluster-internal Argo CD TLS:** `ARGOCD_INSECURE_TLS=true` is enabled in `helm/nexops/values.yaml` for self-signed `kind` certificates; production deployments should mount a cluster CA bundle instead.
 - **Alert routing & auth:** Grafana and Argo CD credentials live in Kubernetes Secrets, while the NexOps UI/API currently assumes private loopback/trusted-network access without user authentication or external Alertmanager webhooks.

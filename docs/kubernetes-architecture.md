@@ -6,13 +6,12 @@ NexOps runs locally on a single-node **kind** Kubernetes cluster (`nexops-local`
 
 ```mermaid
 flowchart TB
-  Browser["Local Browser / curl<br/>127.0.0.1:30080 (UI) · 127.0.0.1:30081 (API)"]
+  Browser["Local Browser / curl<br/>127.0.0.1:30080 (UI & /api/* Proxy)"]
   Browser --> FE_SVC["Service: frontend (NodePort 30080 -> 8080)"]
-  Browser --> BE_SVC["Service: backend (NodePort 30081 -> 4000)"]
 
   subgraph NS["Namespace: nexops (PodSecurity: restricted)"]
     FE_SVC --> FE_POD["Deployment: frontend<br/>nginx-unprivileged (UID 101)<br/>readOnlyRootFilesystem"]
-    FE_POD -->|"/api/*, /health, /ready, /metrics"| BE_SVC
+    FE_POD -->|"/api/*, /health, /ready"| BE_SVC["Service: backend (ClusterIP :4000)"]
     BE_SVC --> BE_POD["Deployment: backend<br/>Node.js (UID 1000) + SA nexops-backend<br/>init: wait-for-migrations"]
     MIG_JOB["Job: migrate<br/>node src/db/cli.js migrate<br/>init: wait-for-postgres"] --> PG_SVC
     BE_POD --> PG_SVC["Service: postgres (ClusterIP 5432)"]
@@ -27,7 +26,7 @@ See [docs/argocd-gitops.md](argocd-gitops.md) for the Phase 10 Argo CD installat
 
 ## Cluster Setup & Deployment Procedure
 
-1. **Create the `nexops-local` kind cluster** (`127.0.0.1:30080` → frontend, `127.0.0.1:30081` → backend):
+1. **Create the `nexops-local` kind cluster** (`127.0.0.1:30080` → frontend NodePort):
    ```bash
    ./scripts/kind-create.sh
    ```
@@ -48,7 +47,8 @@ See [docs/argocd-gitops.md](argocd-gitops.md) for the Phase 10 Argo CD installat
    ./scripts/k8s-status.sh
    ```
    - **Frontend Dashboard:** `http://127.0.0.1:30080`
-   - **Backend Health / Readiness:** `http://127.0.0.1:30081/health` and `http://127.0.0.1:30081/ready`
+   - **Backend Health / Readiness (via frontend proxy):** `http://127.0.0.1:30080/health` and `http://127.0.0.1:30080/ready`
+   - **Direct Backend Debugging (internal `ClusterIP`):** `kubectl -n nexops port-forward svc/nexops-backend 4000:4000`
 
 ## Helm Chart Commands
 
@@ -74,7 +74,7 @@ helm uninstall nexops --namespace nexops
 - **Read-only root filesystems:** Enabled on `migrate`, `backend`, and `frontend` with scoped `emptyDir` mounts.
 - **Least-privilege RBAC:** `nexops-backend` ServiceAccount grants read-only `get`/`list` access on `pods`, `services`, `deployments` in `nexops` plus `nodes`/`namespaces` at cluster scope; `postgres`, `migrate`, and `frontend` set `automountServiceAccountToken: false`.
 - **Secrets hygiene:** `k8s/base/secret.example.yaml` is a placeholder template only; `scripts/k8s-deploy.sh` generates `nexops-db-secret` at deploy time without committing credentials.
-- **NetworkPolicies:** `NetworkPolicy` manifests restrict PostgreSQL ingress to `backend` and `migrate` pods and backend ingress to `frontend` pods (enforced when using a NetworkPolicy-capable CNI such as Calico or Cilium; default `kindnet` CNI does not enforce `NetworkPolicy`).
+- **NetworkPolicies:** `NetworkPolicy` manifests restrict PostgreSQL ingress to `backend` and `migrate` pods (`:5432`) and backend ingress to `frontend` pods (`:4000`) plus namespace `monitoring` (`:9091`). In `kind` (`kindnetd` with `kube-network-policies` / `nftables`), `kindnet` actively enforces these policies, keeping the `ClusterIP` backend internal and blocking unpermitted external ingress.
 
 ## Troubleshooting & Cleanup
 
