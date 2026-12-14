@@ -203,7 +203,7 @@ export function InfrastructurePage() {
               ? `v${terraform.version}`
               : `${terraform.configFilesCount ?? 0} .tf files`
           }
-          subtitle={`${modules.filter((m) => m.present).length}/4 modules · ${terraform.configFilesCount ?? 0} configs · ${terraform.stateFilesCount ?? 0} state files`}
+          subtitle={`${modules.filter((m) => m.present).length}/${modules.length || 5} modules · ${terraform.configFilesCount ?? 0} configs · ${terraform.stateFilesCount ?? 0} state files`}
           icon={FileCode2}
           badge={<StatusBadge status={terraform.status} />}
         />
@@ -237,7 +237,7 @@ export function InfrastructurePage() {
         />
       </div>
 
-      {/* Four Terraform Module Cards */}
+      {/* Terraform Module Cards */}
       <section className="space-y-3">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -258,7 +258,7 @@ export function InfrastructurePage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {modules.map((mod) => (
               <div key={mod.name} className="card-surface flex flex-col justify-between p-4">
                 <div>

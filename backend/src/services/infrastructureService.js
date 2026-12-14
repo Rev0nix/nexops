@@ -7,9 +7,10 @@ import { config } from "../config/env.js";
 
 const execFileAsync = promisify(execFile);
 
-const EXPECTED_MODULES = ["networking", "ecr", "iam", "compute"];
+const EXPECTED_MODULES = ["networking", "ecr", "iam", "compute", "s3-backup"];
 const SECRET_LIKE_KEY_RE = /(secret|password|token|access_key|private_key|credential|session)/i;
 const SAFE_ENV_NAME_RE = /^[a-z0-9_-]{1,64}$/i;
+const ALLOWED_LOCALSTACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "localstack", "nexops-localstack"]);
 
 const sanitizedPlanSchema = z.object({
   status: z.enum(["available"]).default("available"),
@@ -147,6 +148,16 @@ export async function inspectTerraformCli(options = {}) {
   }
 }
 
+function getModuleNote(name, localstackSupported) {
+  if (!localstackSupported) {
+    return "Validated offline in dev only; ECR is unsupported in LocalStack Community.";
+  }
+  if (name === "s3-backup") {
+    return "Supported for LocalStack Community S3 backup simulation (AES256, versioning, public access block).";
+  }
+  return "Supported for LocalStack Community planning and AWS dev blueprint.";
+}
+
 export function inspectTerraformModules(terraformDir) {
   const modulesDir = path.join(terraformDir, "modules");
   return EXPECTED_MODULES.map((name) => {
@@ -161,9 +172,7 @@ export function inspectTerraformModules(terraformDir) {
       tfFilesCount: files.length,
       files,
       localstackSupported,
-      note: localstackSupported
-        ? "Supported for LocalStack Community planning and AWS dev blueprint."
-        : "Validated offline in dev only; ECR is unsupported in LocalStack Community."
+      note: getModuleNote(name, localstackSupported)
     };
   });
 }
@@ -336,6 +345,7 @@ export async function checkLocalStackStatus(options = {}) {
       edition: null,
       version: null,
       services: {},
+      s3Supported: false,
       ecrSupported: false,
       reason: "LOCALSTACK_URL is not configured. Set LOCALSTACK_URL=http://localhost:4566 to probe LocalStack."
     };
@@ -353,6 +363,7 @@ export async function checkLocalStackStatus(options = {}) {
         edition: null,
         version: null,
         services: {},
+        s3Supported: false,
         ecrSupported: false,
         reason: "LOCALSTACK_URL is not a valid URL."
       };
@@ -365,8 +376,24 @@ export async function checkLocalStackStatus(options = {}) {
         edition: null,
         version: null,
         services: {},
+        s3Supported: false,
         ecrSupported: false,
         reason: "LOCALSTACK_URL must use http:// or https://."
+      };
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    if (!ALLOWED_LOCALSTACK_HOSTS.has(hostname) || /(^|\.)amazonaws\.com(\.cn)?$/i.test(hostname)) {
+      return {
+        status: "unavailable",
+        connected: false,
+        url: null,
+        edition: null,
+        version: null,
+        services: {},
+        s3Supported: false,
+        ecrSupported: false,
+        reason:
+          "LOCALSTACK_URL must target localhost, 127.0.0.1, or a local LocalStack host; real AWS or external endpoints are blocked."
       };
     }
   }
@@ -379,6 +406,7 @@ export async function checkLocalStackStatus(options = {}) {
       edition: null,
       version: null,
       services: {},
+      s3Supported: false,
       ecrSupported: false,
       reason: "LocalStack health probe skipped in test mode."
     };
@@ -420,6 +448,7 @@ export async function checkLocalStackStatus(options = {}) {
       edition: payload?.edition || "community",
       version: payload?.version || null,
       services,
+      s3Supported: services.s3 === "available" || services.s3 === "running",
       ecrSupported: false,
       reason: null
     };
@@ -431,6 +460,7 @@ export async function checkLocalStackStatus(options = {}) {
       edition: null,
       version: null,
       services: {},
+      s3Supported: false,
       ecrSupported: false,
       reason: `LocalStack unreachable: ${err.message}`
     };

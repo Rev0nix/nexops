@@ -22,10 +22,21 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Local-only dummy credentials for LocalStack Community planning (never valid for real AWS).
+# Ensure LocalStack endpoint strictly targets loopback so real AWS is never contacted
+if ! echo "${LOCALSTACK_ENDPOINT}" | grep -qE '^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$'; then
+  echo "Error: LOCALSTACK_ENDPOINT must be a http://localhost or http://127.0.0.1 URL." >&2
+  exit 1
+fi
+
+# Local-only dummy credentials, proxy bypass, and shared AWS config isolation for LocalStack Community.
 export AWS_ACCESS_KEY_ID="test"
 export AWS_SECRET_ACCESS_KEY="test"
 export AWS_DEFAULT_REGION="us-east-1"
+export AWS_EC2_METADATA_DISABLED="true"
+export AWS_CONFIG_FILE="/dev/null"
+export AWS_SHARED_CREDENTIALS_FILE="/dev/null"
+export NO_PROXY="127.0.0.1,localhost"
+export no_proxy="127.0.0.1,localhost"
 
 terraform -chdir="${TF_DIR}" init -upgrade=false >/dev/null
 terraform -chdir="${TF_DIR}" plan \

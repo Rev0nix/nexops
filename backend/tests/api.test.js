@@ -99,7 +99,8 @@ describe("API v1 Routes (Unit Contract)", () => {
     const res = await request(app).get("/api/v1/infrastructure");
     expect(res.status).toBe(200);
     expect(res.body.terraform.status).toBe("configured");
-    expect(res.body.terraform.modules).toHaveLength(4);
+    expect(res.body.terraform.modules).toHaveLength(5);
+    expect(res.body.terraform.modules.map((m) => m.name)).toContain("s3-backup");
     expect(res.body.aws.status).toBe("not_configured");
     expect(res.body.aws.provisioningAllowed).toBe(false);
     expect(res.body.resources).toEqual([]);

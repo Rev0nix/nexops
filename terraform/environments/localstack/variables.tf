@@ -73,3 +73,15 @@ variable "instance_type" {
   type        = string
   default     = "t3.micro"
 }
+
+variable "backup_bucket_suffix" {
+  description = "Suffix appended to name_prefix and environment for LocalStack S3 backup bucket naming"
+  type        = string
+  default     = "postgres-backups"
+}
+
+variable "backup_retention_days" {
+  description = "Noncurrent backup version retention period (days) for LocalStack S3 lifecycle hygiene"
+  type        = number
+  default     = 30
+}
