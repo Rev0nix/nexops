@@ -4,7 +4,7 @@ set -euo pipefail
 CONTAINER_NAME="${LOCALSTACK_CONTAINER_NAME:-nexops-localstack}"
 LOCALSTACK_IMAGE="${LOCALSTACK_IMAGE:-localstack/localstack:4.4.0}"
 LOCALSTACK_PORT="${LOCALSTACK_PORT:-4566}"
-SERVICES="${LOCALSTACK_SERVICES:-ec2,iam,sts,logs,kms}"
+SERVICES="${LOCALSTACK_SERVICES:-ec2,iam,sts,logs,kms,s3}"
 
 command -v docker >/dev/null 2>&1 || { echo "Error: docker is not installed." >&2; exit 1; }
 

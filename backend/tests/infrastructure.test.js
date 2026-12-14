@@ -32,7 +32,7 @@ afterEach(() => {
 describe("Infrastructure & Terraform Service (Phase 9)", () => {
   it("reports modules, CLI version, LocalStack health, and sanitized plan summary", async () => {
     const tfDir = makeTempTerraformDir();
-    for (const mod of ["networking", "ecr", "iam", "compute"]) {
+    for (const mod of ["networking", "ecr", "iam", "compute", "s3-backup"]) {
       const modDir = path.join(tfDir, "modules", mod);
       fs.mkdirSync(modDir, { recursive: true });
       fs.writeFileSync(path.join(modDir, "main.tf"), "# module");
@@ -84,9 +84,11 @@ describe("Infrastructure & Terraform Service (Phase 9)", () => {
       "networking",
       "ecr",
       "iam",
-      "compute"
+      "compute",
+      "s3-backup"
     ]);
     expect(status.terraform.modules.find((m) => m.name === "ecr").localstackSupported).toBe(false);
+    expect(status.terraform.modules.find((m) => m.name === "s3-backup").localstackSupported).toBe(true);
     expect(status.terraform.planSummary.status).toBe("available");
     expect(status.terraform.planSummary.counts).toEqual({
       add: 23,
@@ -207,7 +209,7 @@ describe("Infrastructure & Terraform Service (Phase 9)", () => {
     expect(res.body.storage.connected).toBe(true);
     expect(res.body.resources).toHaveLength(1);
     expect(res.body.resources[0].resourceName).toBe("nexops-ls-vpc");
-    expect(res.body.terraform.modules).toHaveLength(4);
+    expect(res.body.terraform.modules).toHaveLength(5);
     expect(res.body.aws.provisioningAllowed).toBe(false);
     expect(res.body).not.toHaveProperty("rawState");
   });
@@ -239,7 +241,7 @@ describe("Infrastructure & Terraform Service (Phase 9)", () => {
 
   it("reads packaged Terraform definitions without Terraform CLI and excludes sensitive files", async () => {
     const tfDir = makeTempTerraformDir();
-    for (const mod of ["networking", "ecr", "iam", "compute"]) {
+    for (const mod of ["networking", "ecr", "iam", "compute", "s3-backup"]) {
       const modDir = path.join(tfDir, "modules", mod);
       fs.mkdirSync(modDir, { recursive: true });
       fs.writeFileSync(path.join(modDir, "main.tf"), "# module");
@@ -258,7 +260,7 @@ describe("Infrastructure & Terraform Service (Phase 9)", () => {
 
     expect(status.terraform.status).toBe("configured");
     expect(status.terraform.cliAvailable).toBe(false);
-    expect(status.terraform.configFilesCount).toBe(6);
+    expect(status.terraform.configFilesCount).toBe(7);
     expect(status.terraform.planSummary.status).toBe("not_generated");
     expect(status.aws.provisioningAllowed).toBe(false);
     expect(JSON.stringify(status)).not.toContain("nope");
@@ -277,5 +279,95 @@ describe("Infrastructure & Terraform Service (Phase 9)", () => {
     expect(dockerignore).toContain("**/*.tfstate");
     expect(dockerignore).toContain("**/*.tfvars");
     expect(dockerignore).toContain(".env");
+  });
+
+  it("detects LocalStack S3 capability while blocking accidental real AWS or external endpoints", async () => {
+    const lsS3 = await checkLocalStackStatus({
+      localstackUrl: "http://localhost:4566",
+      fetcher: async () => ({
+        edition: "community",
+        version: "4.4.0",
+        services: { ec2: "available", iam: "available", s3: "running", sts: "available", ecr: "disabled" }
+      })
+    });
+    expect(lsS3.status).toBe("available");
+    expect(lsS3.connected).toBe(true);
+    expect(lsS3.url).toBe("http://localhost:4566");
+    expect(lsS3.s3Supported).toBe(true);
+    expect(lsS3.ecrSupported).toBe(false);
+    expect(lsS3.services.s3).toBe("running");
+
+    for (const blockedUrl of [
+      "https://s3.us-east-1.amazonaws.com",
+      "https://sts.amazonaws.com",
+      "https://example.com:4566"
+    ]) {
+      const blocked = await checkLocalStackStatus({ localstackUrl: blockedUrl });
+      expect(blocked.status).toBe("unavailable");
+      expect(blocked.connected).toBe(false);
+      expect(blocked.s3Supported).toBe(false);
+      expect(blocked.reason).toContain("real AWS or external endpoints are blocked");
+    }
+  });
+
+  it("configures hardened S3 backup module targeting LocalStack explicitly and excluding ECR", () => {
+    const repoRoot = path.resolve(process.cwd(), "..");
+    const s3Main = fs.readFileSync(path.join(repoRoot, "terraform/modules/s3-backup/main.tf"), "utf8");
+    const s3Vars = fs.readFileSync(path.join(repoRoot, "terraform/modules/s3-backup/variables.tf"), "utf8");
+    const s3Outputs = fs.readFileSync(path.join(repoRoot, "terraform/modules/s3-backup/outputs.tf"), "utf8");
+    const lsProviders = fs.readFileSync(path.join(repoRoot, "terraform/environments/localstack/providers.tf"), "utf8");
+    const lsVars = fs.readFileSync(path.join(repoRoot, "terraform/environments/localstack/variables.tf"), "utf8");
+    const lsMain = fs.readFileSync(path.join(repoRoot, "terraform/environments/localstack/main.tf"), "utf8");
+    const lsOutputs = fs.readFileSync(path.join(repoRoot, "terraform/environments/localstack/outputs.tf"), "utf8");
+    const lsStart = fs.readFileSync(path.join(repoRoot, "scripts/localstack-start.sh"), "utf8");
+
+    // S3 bucket, versioning, encryption (AES256), and public access block
+    expect(s3Main).toContain('resource "aws_s3_bucket" "backups"');
+    expect(s3Main).toContain("force_destroy = var.force_destroy");
+    expect(s3Main).toContain('resource "aws_s3_bucket_versioning" "backups"');
+    expect(s3Main).toContain('status = var.enable_versioning ? "Enabled" : "Suspended"');
+    expect(s3Main).toContain('resource "aws_s3_bucket_server_side_encryption_configuration" "backups"');
+    expect(s3Main).toContain('"AES256"');
+    expect(s3Main).toContain('resource "aws_s3_bucket_public_access_block" "backups"');
+    expect(s3Main).toContain("block_public_acls       = true");
+    expect(s3Main).toContain("block_public_policy     = true");
+    expect(s3Main).toContain("ignore_public_acls      = true");
+    expect(s3Main).toContain("restrict_public_buckets = true");
+    expect(s3Main).toContain('resource "aws_s3_bucket_lifecycle_configuration" "backups"');
+    expect(s3Vars).toContain('default     = "postgres-backups"');
+    expect(s3Outputs).toContain('output "bucket_name"');
+    expect(s3Outputs).toContain('output "sse_algorithm"');
+
+    // LocalStack explicit endpoint targeting & loopback guardrails
+    expect(lsProviders).toContain("s3_use_path_style           = true");
+    expect(lsProviders).toContain("s3   = var.localstack_endpoint");
+    expect(lsVars).toContain('default     = "http://localhost:4566"');
+    expect(lsVars).toContain("localhost|127\\\\.0\\\\.0\\\\.1");
+    expect(lsVars).toContain("condition     = var.enable_localstack == true");
+    expect(lsMain).toContain('module "s3_backup"');
+    expect(lsOutputs).toContain('output "backup_bucket_name"');
+
+    // ECR excluded in LocalStack Community
+    expect(lsMain).not.toContain('module "ecr"');
+    expect(lsOutputs).toContain('value       = ["ecr"]');
+    expect(lsStart).toContain("s3");
+
+    // LocalStack plan script must bypass proxies and isolate shared AWS config before Terraform runs
+    const lsPlan = fs.readFileSync(path.join(repoRoot, "scripts/terraform-localstack-plan.sh"), "utf8");
+    const tfInitIdx = lsPlan.indexOf("terraform -chdir=");
+    expect(tfInitIdx).toBeGreaterThan(0);
+    for (const requiredExport of [
+      'export AWS_ACCESS_KEY_ID="test"',
+      'export AWS_SECRET_ACCESS_KEY="test"',
+      'export AWS_EC2_METADATA_DISABLED="true"',
+      'export AWS_CONFIG_FILE="/dev/null"',
+      'export AWS_SHARED_CREDENTIALS_FILE="/dev/null"',
+      'export NO_PROXY="127.0.0.1,localhost"',
+      'export no_proxy="127.0.0.1,localhost"'
+    ]) {
+      const idx = lsPlan.indexOf(requiredExport);
+      expect(idx).toBeGreaterThan(0);
+      expect(idx).toBeLessThan(tfInitIdx);
+    }
   });
 });

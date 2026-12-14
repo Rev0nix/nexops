@@ -95,12 +95,13 @@ This document records the core infrastructure, runtime, and security design deci
 ## 8. Terraform Module Organization & LocalStack-First Validation
 
 - **Context / Problem:** Writing raw provider blocks without validation or pointing Terraform at live AWS accounts risks misconfiguration, secret leakage, and unintended cloud billing (`NAT Gateway`, `EIP`, `EC2`).
-- **Chosen Approach:** Split infrastructure into four focused AWS modules (`networking`, `ecr`, `iam`, `compute`) and two isolated environments: `terraform/environments/dev` (offline syntax/validation blueprint) and `terraform/environments/localstack` (plan-only against LocalStack Community `4.4.0`).
+- **Chosen Approach:** Split infrastructure into five focused AWS modules (`networking`, `ecr`, `iam`, `compute`, `s3-backup`) and two isolated environments: `terraform/environments/dev` (offline syntax/validation blueprint for core AWS infra) and `terraform/environments/localstack` (`networking`, `iam`, `compute`, `s3-backup` against LocalStack Community `4.4.0`).
 - **Implementation in NexOps:**
   - `terraform/modules/networking/` disables NAT Gateway by default (`enable_nat_gateway = false`, saving ~$32.85/mo if ever deployed).
-  - `terraform/environments/localstack/` enforces `enable_localstack == true`, skips unsupported `ecr` (LocalStack Pro feature), and `scripts/terraform-localstack-plan.sh` generates a non-sensitive `plan-summary.json` (`+23` planned resources) using local dummy credentials (`test`/`test`).
+  - `terraform/modules/s3-backup/` defines a hardened backup simulation bucket (`AES256` SSE, versioning, 4-flag public access block, lifecycle cleanup, `force_destroy = false`) wired into `terraform/environments/localstack` with explicit `s3 = var.localstack_endpoint` and `s3_use_path_style = true`.
+  - `terraform/environments/localstack/` enforces `enable_localstack == true`, skips unsupported `ecr` (LocalStack Pro feature), and `scripts/terraform-localstack-plan.sh` generates a non-sensitive `plan-summary.json` using local dummy credentials (`test`/`test`), `AWS_EC2_METADATA_DISABLED=true`, `AWS_CONFIG_FILE=/dev/null`, `AWS_SHARED_CREDENTIALS_FILE=/dev/null`, and loopback `NO_PROXY=127.0.0.1,localhost`.
 - **Benefits:** Clean IaC structure verified by `terraform fmt`, `terraform validate`, `trivy config`, and local planning at `$0` cloud cost.
-- **Trade-offs & Limitations:** LocalStack Community does not support Amazon ECR, KMS key rotation, or full IAM enforcement parity with real AWS, and `plan-summary.json` represents planned—not applied—resources.
+- **Trade-offs & Limitations:** LocalStack Community does not support Amazon ECR, KMS key rotation, or full IAM enforcement parity with real AWS; `plan-summary.json` reflects planned—not applied—resources, and actual PostgreSQL backup upload/restore automation to LocalStack S3 awaits Phase 15.5.
 
 ---
 

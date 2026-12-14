@@ -1,5 +1,5 @@
 # Isolated LocalStack Community environment.
-# Intentionally includes ONLY LocalStack-supported modules: networking, iam, compute.
+# Intentionally includes ONLY LocalStack-supported modules: networking, iam, compute, s3-backup.
 # The ecr module is excluded because Amazon ECR is not supported in LocalStack Community.
 
 module "networking" {
@@ -34,4 +34,16 @@ module "compute" {
   subnet_id                 = module.networking.private_subnet_ids[0]
   vpc_security_group_ids    = [module.networking.app_security_group_id]
   iam_instance_profile_name = module.iam.instance_profile_name
+}
+
+module "s3_backup" {
+  source = "../../modules/s3-backup"
+
+  name_prefix                       = var.name_prefix
+  environment                       = var.environment
+  bucket_suffix                     = var.backup_bucket_suffix
+  enable_versioning                 = true
+  enable_lifecycle                  = true
+  noncurrent_version_retention_days = var.backup_retention_days
+  force_destroy                     = false
 }

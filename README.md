@@ -117,7 +117,7 @@ nexops/
 ├── k8s/                 # Kustomize base manifests (k8s/base/) & kind-config.yaml
 ├── monitoring/          # kube-prometheus-stack Helm values, ServiceMonitor, PrometheusRule, 5 dashboards
 ├── scripts/             # Postgres init, kind/Helm, Argo CD, monitoring & LocalStack helper scripts
-├── terraform/           # Modules (networking, ecr, iam, compute) + dev & localstack environments
+├── terraform/           # Modules (networking, ecr, iam, compute, s3-backup) + dev & localstack envs
 ├── SECURITY.md          # Security model, controls, limitations & vulnerability reporting
 └── docker-compose.yml   # Local stack (postgres, migrate, backend, frontend)
 ```
@@ -286,7 +286,7 @@ terraform -chdir=terraform/environments/localstack init -backend=false && terraf
 ./scripts/localstack-stop.sh
 ```
 - **Never run `terraform apply`, `terraform destroy`, or `terraform import`** against real AWS without explicit approval and credentials.
-- Real AWS ECR is excluded from `terraform/environments/localstack/` because Amazon ECR requires LocalStack Pro.
+- **Real AWS ECR is excluded** from `terraform/environments/localstack/` because Amazon ECR requires LocalStack Pro (`s3-backup` prepares encrypted/versioned S3 backup simulation; automated PostgreSQL upload/restore is planned for Phase 15.5 and not yet executed).
 
 ---
 
